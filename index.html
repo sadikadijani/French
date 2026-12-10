@@ -7,7 +7,29 @@
 <meta name="apple-mobile-web-app-title" content="Cahier">
 <meta name="theme-color" content="#2344B5">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>
+.ec-player #ec-audio{width:100%;display:block}
+.ec-pp{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--blue);color:var(--on-blue);display:grid;place-items:center;cursor:pointer}.ec-pp svg{width:20px;height:20px;fill:currentColor}
+.ec-mini-t{border:0;background:none;text-align:left;display:flex;flex-direction:column;gap:6px;padding:4px 6px;color:var(--ink);cursor:pointer;font-size:.88rem}.ec-mini-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ec-marks{gap:6px}
+.ec-script summary,.ec-set summary{cursor:pointer}
+.ec-script ol{margin:10px 0 0;padding-left:22px;max-height:340px;overflow:auto}
+.ec-script li{margin:2px 0}.ec-script li.en{color:var(--ink-2);font-style:italic}
+.ec-script li.ec-m{list-style:none;margin:12px 0 4px -22px;font-weight:700;color:var(--blue)}
+.ec-now{font-family:var(--f-read);font-size:1.18rem;line-height:1.4}.ec-now.en{font-style:italic;color:var(--ink-2)}
+.ec-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:.88rem;cursor:pointer;text-align:left}
+.ec-chip span{color:var(--ink-3)}.ec-chip[aria-pressed="true"]{background:var(--red-soft);border-color:var(--red)}
+.ec-src{font-family:var(--f-read);color:var(--ink-2);margin:0;line-height:1.55}
+.ec-ex{font-family:var(--f-read)}
+.ec input[type=range]{width:100%;accent-color:var(--blue)}
+.ec input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);flex:none;margin:2px 0 0}
+.ec label.row{flex-wrap:nowrap;align-items:flex-start}
+#ec-mini{position:fixed;left:10px;right:10px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:29;display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 8px;box-shadow:0 6px 24px rgba(20,24,60,.18)}
+@media (min-width:900px){#ec-mini{left:auto;right:18px;bottom:18px;width:420px}}
+@media (max-width:899px){.tabbar{grid-template-columns:repeat(7,1fr)!important}.tabbar button{font-size:.62rem;min-width:0}.tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+</style>
 <title>Cahier de Français</title>
+<meta name="claude:search" content="A French practice notebook app: read texts with tap-to-translate, tell your day, review vocabulary with spaced repetition, climb a grammar tense ladder, practise speaking, and listen daily to a text followed by its vocabulary and a spoken recall quiz. Looks like a French school exercise book with blue lines.">
 <meta name="description" content="Daily French practice: texts, Ma journée, vocabulary, grammar, speaking.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -185,6 +207,8 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:0}
 #selbar button:hover{background:color-mix(in srgb,var(--ink) 85%,var(--paper))}
 #selbar button + button,#selbar span + button{border-left:1px solid color-mix(in srgb,var(--paper) 25%,transparent)}
 #sel-txt{display:none;color:var(--paper);opacity:.75;font-family:var(--f-read);font-size:.85rem;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+@media (max-width:440px){#selbar.dock #sel-txt{display:none!important}#selbar.dock button{padding:12px 10px;font-size:.86rem;flex:1}}
+.ask-ans p{margin:0 0 8px}.ask-ans ul{margin:0 0 8px;padding-left:20px}.ask-ans li{margin:2px 0}
 #selbar.dock{left:12px!important;right:12px;top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom,0px));border-radius:12px}
 #selbar.dock #sel-txt{display:block}
 #selbar.dock button{padding:12px 14px;font-size:.92rem}
@@ -315,8 +339,6 @@ input.blank-in.close{border-color:var(--warn);color:var(--warn);background:var(-
 input.blank-in::placeholder{color:var(--ink-3);font-style:italic}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-</head>
-<body>
 
 <div class="app">
   <aside class="side">
@@ -344,7 +366,7 @@ input.blank-in::placeholder{color:var(--ink-3);font-style:italic}
   <nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
 </div>
 <div id="pop" hidden></div>
-<div id="selbar" hidden><span id="sel-txt"></span><button id="sel-say" type="button" aria-label="Listen">▶</button><button id="sel-tr" type="button">Translate</button><button id="sel-add" type="button">+ Notebook</button></div>
+<div id="selbar" hidden><span id="sel-txt"></span><button id="sel-say" type="button" aria-label="Listen">▶</button><button id="sel-tr" type="button">Translate</button><button id="sel-add" type="button">+ Notebook</button><button id="sel-ask" type="button">Ask AI</button></div>
 <div id="modal" hidden></div>
 <div id="toast" aria-live="polite"></div>
 <div id="accentbar" hidden></div>
@@ -968,6 +990,7 @@ const frDate=(t=Date.now(),o={weekday:'long',day:'numeric',month:'long'})=>new D
 const ICON={
  today:'<svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>',
  journee:'<svg viewBox="0 0 24 24"><path d="M4 4h12l4 4v12H4z"/><path d="M8 11h8M8 15h8M8 7h4"/></svg>',
+ ecoute:'<svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/></svg>',
  textes:'<svg viewBox="0 0 24 24"><path d="M2 5c3-1.5 7-1.5 10 1 3-2.5 7-2.5 10-1v14c-3-1.5-7-1.5-10 1-3-2.5-7-2.5-10-1z"/><path d="M12 6v14"/></svg>',
  parler:'<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>',
  mots:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>',
@@ -1460,6 +1483,7 @@ async function pasteInto(input){
   const txt=()=>bar.dataset.text||'';
   const done=()=>{touchedAt=0;bar.hidden=true;try{window.getSelection().removeAllRanges();}catch(e){}};
   $('#sel-tr').addEventListener('click',()=>{const t=txt();done();openTranslate(t,true);});
+  $('#sel-ask').addEventListener('click',()=>{const t=txt(),ctx=bar.dataset.ctx||'';done();openAsk({text:t,ctx});});
   $('#sel-say').addEventListener('click',e=>{touchedAt=Date.now();TTS.speak(txt(),{btn:e.currentTarget});});
   add.addEventListener('click',()=>{const t=txt().replace(/^[«"“(\s]+|[»"”).,;:!?\s]+$/g,''),ctx=bar.dataset.ctx||'';done();openAddWord({fr:t,ex:ctx&&ctx!==t?ctx:'',src:currentSource()});});
 })();
@@ -2046,6 +2070,94 @@ function viewNotebook(v){
     $('#nl-create').onclick=()=>{const l=createList($('#nl-newname').value);go('notebook',{list:l.id});};
   }
 }
+
+/* ================= ASK AI (grammar questions about any word / phrase) + GRAMMAR NOTES ================= */
+const ASK_CHIPS=[
+ ['grammar','Explain the grammar','Explain the grammar of this: how it is built, piece by piece (tense, agreement, pronouns, word order).'],
+ ['tense','Why this tense / form?','Why is this tense or form used here? What would change with another tense?'],
+ ['words','Word by word','Break it down word by word with a literal translation, then the natural meaning.'],
+ ['other','Other ways to say it','Give 3 other natural ways to say this in everyday French, from casual to more formal.'],
+ ['register','Formal or casual?','Is this formal, neutral or casual? When would a native speaker use it?'],
+ ['examples','More examples','Give 4 short everyday example sentences using the same structure.']
+];
+function mdLite(t){
+  let h=esc(String(t||'').trim());
+  h=h.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s).,;:!?]|$)/g,'$1<i>$2</i>');
+  const out=[];let list=null;
+  for(const line of h.split(/\n/)){
+    const m=line.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)$/);
+    if(m){if(!list){list=[];}list.push(`<li>${m[1]}</li>`);continue;}
+    if(list){out.push(`<ul>${list.join('')}</ul>`);list=null;}
+    if(/^#{1,4}\s/.test(line))out.push(`<p><b>${line.replace(/^#+\s*/,'')}</b></p>`);
+    else if(line.trim())out.push(`<p>${line}</p>`);
+  }
+  if(list)out.push(`<ul>${list.join('')}</ul>`);
+  return out.join('');
+}
+function askRules(text,ctx){
+  return `You are a patient, precise French teacher. The student is at CEFR level ${ST.level} and reads English.
+Answer in English, clearly and briefly (max ~180 words unless asked for more). Quote French in « » or **bold**. Use short bullet lists when helpful. Prefer everyday spoken French in examples.
+The student selected: « ${text} »${ctx&&ctx!==text?`\nIt appears in this sentence: « ${ctx} »`:''}`;
+}
+function openAsk(o={}){
+  const text=String(o.text||'').trim();const ctx=String(o.ctx||'').trim();
+  const turns=[];let ctl=null;
+  openModal(`<div class="stack">
+   <div class="row between"><h2>Ask AI</h2><button class="btn ghost sm" data-close type="button">Close</button></div>
+   ${text?`<div class="panel translatable"><div class="row between" style="gap:8px;align-items:flex-start"><span style="font-family:var(--f-read);font-size:1.1rem">${esc(text)}</span>${spk(text)}</div>${ctx&&ctx!==text?`<div class="small muted" style="font-family:var(--f-read);margin-top:4px">${esc(ctx)}</div>`:''}</div>`:''}
+   <div data-ai-gate>${aiGate()}</div>
+   <div class="row" style="gap:6px" id="ask-chips">${(text?ASK_CHIPS:[]).map(([k,l])=>`<button class="btn sm" type="button" data-chip="${k}">${l}</button>`).join('')}</div>
+   <div id="ask-log" class="stack"></div>
+   <div class="row" style="flex-wrap:nowrap;align-items:flex-end"><textarea id="ask-in" rows="2" style="min-height:52px" placeholder="${text?'Or ask your own question…':'Ask any grammar question, e.g. When do I use « en » vs « y » ?'}"></textarea><button class="btn primary" id="ask-go" type="button" data-needs-ai>Ask</button></div>
+  </div>`,(sheet)=>{
+    const log=$('#ask-log',sheet),inp=$('#ask-in',sheet),go=$('#ask-go',sheet);
+    const paint=()=>{
+      log.innerHTML=turns.filter(t=>t.show).map((t,i)=>t.role==='user'?`<div class="small" style="color:var(--blue);font-weight:600">${esc(t.label||t.content)}</div>`
+        :`<div class="card flat stack translatable ask-ans" style="gap:8px">${t.content?mdLite(t.content):thinking()}${t.content&&!t.pending?`<div class="row" style="gap:6px"><button class="btn sm" type="button" data-savenote="${i}">${t.saved?'Saved ✓':'Save to grammar notes'}</button></div>`:''}</div>`).join('');
+      $$('[data-savenote]',log).forEach(b=>b.onclick=()=>{const vis=turns.filter(t=>t.show);const a=vis[+b.dataset.savenote];const q=vis[+b.dataset.savenote-1];if(!a||a.saved)return;
+        ST.gnotes=ST.gnotes||[];ST.gnotes.unshift({id:'g'+uid(),t:Date.now(),text,ctx,q:(q&&(q.label||q.content))||'',a:a.content});if(ST.gnotes.length>200)ST.gnotes.length=200;save();a.saved=true;paint();toast('Saved to Grammaire → My grammar notes ✓',true);});
+    };
+    const ask=async(question,label)=>{
+      if(!AI.on()){toast(aiMsg({code:'unavailable'}));return;}
+      if(!question.trim())return;
+      turns.push({role:'user',content:question,label,show:true});
+      const ans={role:'assistant',content:'',show:true,pending:true};turns.push(ans);paint();
+      go.disabled=true;$$('[data-chip]',sheet).forEach(b=>b.disabled=true);
+      const input=[{role:'user',content:askRules(text,ctx)},...turns.filter(t=>t!==ans&&t.content).slice(-10).map(t=>({role:t.role,content:t.content}))];
+      if(input[1]&&input[1].role==='assistant')input.splice(1,1);
+      ctl=new AbortController();
+      try{const r=await AI.text(input,{cache:false,signal:ctl.signal,onText:({text:tx})=>{ans.content=tx;paint();}});ans.content=r.text;}
+      catch(e){ans.content='⚠ '+aiMsg(e);}
+      ans.pending=false;paint();go.disabled=!AI.on();$$('[data-chip]',sheet).forEach(b=>b.disabled=false);
+      log.lastElementChild&&log.lastElementChild.scrollIntoView({block:'nearest'});
+    };
+    $$('[data-chip]',sheet).forEach(b=>b.onclick=()=>{const c=ASK_CHIPS.find(x=>x[0]===b.dataset.chip);ask(c[2],c[1]);});
+    go.onclick=()=>{const q=inp.value.trim();inp.value='';ask(q);};
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();go.click();}});
+    if(o.auto)ask(ASK_CHIPS[0][2],ASK_CHIPS[0][1]);
+    else if(!text)inp.focus();
+  });
+}
+function grammarNotesHtml(limit){
+  const ns=ST.gnotes||[];
+  return `<div class="card stack" id="gq-card"><div class="row between"><h3>Ask a grammar question</h3>${ns.length?`<button class="btn sm ghost" type="button" id="gn-all">${limit?`All notes (${ns.length})`:'Show fewer'}</button>`:''}</div>
+   <p class="small muted">Ask anything (“When do I use <i>en</i> vs <i>y</i>?”). In any text, select a phrase and tap <b>Ask AI</b> to ask about it. Save useful answers here.</p>
+   <div class="row" style="flex-wrap:nowrap"><input type="text" id="gq-in" placeholder="Ta question de grammaire…"><button class="btn primary" id="gq-go" type="button">Ask</button></div>
+   ${ns.length?`<div class="eyebrow" style="margin-top:6px">My grammar notes</div><div class="list">${(limit?ns.slice(0,limit):ns).map(n=>`<div class="li" style="align-items:flex-start"><div class="grow stack" style="gap:2px;min-width:0"><button type="button" class="gn-open" data-gn="${n.id}" style="all:unset;cursor:pointer"><span class="fr">${esc(n.text||n.q)}</span>${n.text?`<br><span class="small muted">${esc(n.q)}</span>`:''}</button><div class="tiny muted">${esc(frDate(n.t,{day:'numeric',month:'short'}))}</div></div><button class="iconbtn" type="button" data-gndel="${n.id}" aria-label="Delete note">✕</button></div>`).join('')}</div>`:''}
+  </div>`;
+}
+function wireGrammarNotes(v,rerender){
+  const inp=$('#gq-in',v);if(!inp)return;
+  const ask=()=>{const q=inp.value.trim();openAsk({});setTimeout(()=>{const i=$('#ask-in');if(i&&q){i.value=q;$('#ask-go').click();}},60);inp.value='';};
+  $('#gq-go',v).onclick=ask;inp.addEventListener('keydown',e=>{if(e.key==='Enter')ask();});
+  const all=$('#gn-all',v);if(all)all.onclick=()=>{params.allNotes=!params.allNotes;rerender();};
+  $$('[data-gn]',v).forEach(b=>b.onclick=()=>{const n=(ST.gnotes||[]).find(x=>x.id===b.dataset.gn);if(!n)return;
+    openModal(`<div class="stack"><div class="row between"><h2>Grammar note</h2><button class="btn ghost sm" data-close type="button">Close</button></div>
+     ${n.text?`<div class="panel translatable row between" style="gap:8px"><span style="font-family:var(--f-read);font-size:1.1rem">${esc(n.text)}</span>${spk(n.text)}</div>`:''}
+     <div class="small" style="color:var(--blue);font-weight:600">${esc(n.q)}</div><div class="card flat translatable ask-ans">${mdLite(n.a)}</div>
+     <div class="row"><button class="btn sm" type="button" id="gn-more">Ask a follow-up</button></div></div>`,(sheet,close)=>{$('#gn-more',sheet).onclick=()=>{close();openAsk({text:n.text||n.q,ctx:n.ctx});};});});
+  $$('[data-gndel]',v).forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='?';return;}tomb(b.dataset.gndel);ST.gnotes=(ST.gnotes||[]).filter(x=>x.id!==b.dataset.gndel);save();rerender();});
+}
 /* ================= DERIVED DATA ================= */
 const allWords=()=>[...ST.customVocab,...VOCAB];
 const dueWords=()=>{const n=Date.now();return allWords().filter(w=>ST.srs[w.id]&&ST.srs[w.id].due<=n);};
@@ -2064,13 +2176,13 @@ const allTexts=()=>[...USER_TEXTS.map(normText),...BUILTIN_TEXTS.map(normText)];
 const suggestText=()=>{const ts=allTexts().filter(t=>t.level===ST.level);return ts.find(t=>!ST.textsRead[t.id])||ts[0]||allTexts()[0];};
 
 /* ================= ROUTER ================= */
-const ROUTES=[{id:'today',t:"Aujourd'hui",tab:1},{id:'journee',t:'Ma journée',s:'Journée',tab:1},{id:'textes',t:'Textes',tab:1},{id:'exos',t:'Exercices'},{id:'parler',t:'Parler',tab:1},{id:'mots',t:'Mots',tab:1},{id:'notebook',t:'Mes mots'},{id:'grammaire',t:'Grammaire',s:'Gramm.',tab:1},{id:'verbes',t:'Verbes'},{id:'carnet',t:"Carnet d'erreurs"},{id:'progres',t:'Progrès'}];
+const ROUTES=[{id:'today',t:"Aujourd'hui",tab:1},{id:'journee',t:'Ma journée',s:'Journée',tab:1},{id:'textes',t:'Textes',tab:1},{id:'ecoute',t:'Écoute',tab:1},{id:'exos',t:'Exercices'},{id:'parler',t:'Parler',tab:1},{id:'mots',t:'Mots',tab:1},{id:'notebook',t:'Mes mots'},{id:'grammaire',t:'Grammaire',s:'Gramm.',tab:1},{id:'verbes',t:'Verbes'},{id:'carnet',t:"Carnet d'erreurs"},{id:'progres',t:'Progrès'}];
 let route='today',params={};
 /* navigation with real history: the back swipe / back button returns to the exact page and scroll position */
 let NAV_DEPTH=0;
 const plainParams=o=>{try{return JSON.parse(JSON.stringify(o||{}));}catch(e){return {};}};
 function go(r,p={},opts={}){
-  TTS.stop();hidePop();if(modalClose)modalClose();clearInterval(TIMER.h);TIMER.run=false;READ.playing=false;
+  TTS.stop();if(typeof ecStopLive==='function'&&EC.liveOn)ecStopLive();hidePop();if(modalClose)modalClose();clearInterval(TIMER.h);TIMER.run=false;READ.playing=false;
   const nr=ROUTES.some(x=>x.id===r)?r:'today',np=p||{};
   if(!opts.fromPop){
     try{history.replaceState({route,params:plainParams(params),y:window.scrollY,d:NAV_DEPTH},'',location.href);}catch(e){}
@@ -2099,7 +2211,7 @@ window.addEventListener('popstate',e=>{
 function paintChrome(){
   const cur=r=>r.id===route?'aria-current="page"':'';
   $('#sidenav').innerHTML=ROUTES.map(r=>`<button type="button" data-go="${r.id}" ${cur(r)}>${ICON[r.id]}<span>${esc(r.t)}</span>${r.id==='notebook'&&ST.customVocab.length?`<span class="pill" style="margin-left:auto">${notebookWords().length}</span>`:''}${r.id==='carnet'&&ST.mistakes.length?`<span class="pill" style="margin-left:auto">${ST.mistakes.length}</span>`:''}</button>`).join('');
-  const TABS=['today','journee','textes','mots','parler'];
+  const TABS=['today','journee','textes','ecoute','mots','parler'];
   const inMore=!TABS.includes(route);
   $('#tabbar').innerHTML=TABS.map(id=>ROUTES.find(r=>r.id===id)).map(r=>`<button type="button" data-go="${r.id}" ${cur(r)}>${ICON[r.id]}<span>${esc(r.s||r.t)}</span></button>`).join('')
     +`<button type="button" id="tab-more" ${inMore?'aria-current="page"':''}><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>${inMore?esc((ROUTES.find(r=>r.id===route)||{}).s||'More'):'More'}</span></button>`;
@@ -2123,6 +2235,7 @@ function render(soft){
   if(soft){const a=document.activeElement;if((a&&a.matches('input,textarea'))||params.session||params.drill||CHAT.active)return;}
   const v=$('#view');
   (VIEWS[route]||VIEWS.today)(v);
+  ecDock();
   paintAI();
 }
 
@@ -2133,6 +2246,7 @@ function viewToday(v){
     {t:'Ma journée',m:`Tell your day (${JOURNAL_MODES[mode].label})`,done:(a.journal||0)>=1,go:'journee'},
     {t:'Mots',m:(due||newLeft)?`${due} to review · ${newLeft} new`:'Nothing due',done:(a.reviews||0)>=15||(!due&&!newLeft),go:'mots'},
     {t:'Un texte',m:txt?`Read “${txt.title}”`:'Read a text',done:(a.texts||0)>=1,go:'textes',arg:txt?{id:txt.id}:{}},
+    {t:'Écoute',m:(()=>{try{const L=ecState(),d=L.decks[L.cur]||Object.values(L.decks)[0];return d?`Listen: “${d.title}”`:'Listen to a text, then recall its words';}catch(e){return 'Listen to a text';}})(),done:(a.listen||0)>=1,go:'ecoute'},
     {t:'Grammaire',m:unit?`Next step: ${unit.title}`:'10 exercises',done:(a.drills||0)>=10,go:'grammaire',arg:unit?{unit:unit.id}:{}},
     {t:'Shadowing',m:'Repeat 5 sentences out loud',done:(a.shadow||0)>=5,go:'parler',arg:{tab:'shadow'}},
     {t:'Parler',m:'60 seconds, or a conversation',done:((a.speak||0)+(a.chat||0))>=1,go:'parler',arg:{tab:'timer'}}
@@ -2418,9 +2532,10 @@ async function wordPop(el,word,sent,text){
    <div style="font-size:1.02rem;margin-top:4px">${esc(r.en)}</div>${r.note?`<div class="small muted" style="margin-top:4px">${esc(r.note)}</div>`:''}`:''}
    ${verbRowHtml(word,r)}
    <div id="pop-extra"></div>
-   <div class="row" style="margin-top:10px;gap:6px"><button class="btn sm primary" id="pop-add" type="button">+ Notebook</button>${sent.en?`<button class="btn sm" id="pop-sent" type="button">Translate sentence</button>`:''}</div>`;
+   <div class="row" style="margin-top:10px;gap:6px"><button class="btn sm primary" id="pop-add" type="button">+ Notebook</button><button class="btn sm" id="pop-ask" type="button">Ask AI</button>${sent.en?`<button class="btn sm" id="pop-sent" type="button">Translate sentence</button>`:''}</div>`;
   const wire=(r)=>{
     wireVerbRow();
+    const ak=$('#pop-ask');if(ak)ak.onclick=()=>{hidePop();openAsk({text:(r&&r.lemma&&normAns(r.lemma)!==normAns(word))?word:word,ctx:sent.fr});};
     const a=$('#pop-add');if(a)a.onclick=()=>{hidePop();openAddWord({fr:(r&&r.lemma)||word,en:r&&r.en,ex:sent.fr,src:text?text.title:''});};
     const s=$('#pop-sent');if(s)s.onclick=()=>{$('#pop-extra').innerHTML=`<div class="note" style="margin-top:8px">${esc(sent.en)}</div>`;s.remove();};
   };
@@ -2768,9 +2883,11 @@ function viewGrammaire(v){
   v.innerHTML=`<div class="stack-lg">
   <div class="stack" style="gap:6px"><div class="eyebrow">The tense ladder</div><h1>Grammaire</h1><p class="muted">In the order you need it for speaking. Each step has a one-screen rule and quick drills. Aim for 80% before moving on.</p></div>
   <button type="button" class="task" data-go="verbes" style="align-items:center"><span class="stack" style="gap:2px;flex:1"><h3>Verbes · conjugator</h3><span class="meta">Any verb in every tense with audio, example sentences, and practice for the verbs you save.</span></span><span class="pill lv">Open →</span></button>
+  ${grammarNotesHtml(params.allNotes?0:5)}
   <div class="ladder">${UNITS.map((u,i)=>{const m=unitMastery(u);return `<button type="button" class="rung ${nx&&nx.id===u.id?'next':''}" data-go="grammaire" data-arg='${esc(JSON.stringify({unit:u.id}))}'>
     <span class="step num">${i+1}</span><span class="stack" style="gap:2px;min-width:0"><span class="row" style="gap:8px"><h3>${esc(u.title)}</h3><span class="pill lv">${u.level}</span>${nx&&nx.id===u.id?'<span class="pill red">Next step</span>':''}</span><span class="small muted">${esc(u.sub)}</span></span>
     <span class="mast"><span class="small muted num">${m?m+'%':'—'}</span><div class="progress" style="margin-top:4px"><i style="width:${m}%;${m>=80?'background:var(--ok)':''}"></i></div></span></button>`;}).join('')}</div></div>`;
+  wireGrammarNotes(v,()=>{viewGrammaire(v);paintAI();});
   if(params.verb){go('verbes',{verb:params.verb});return;}
 }
 function viewUnit(v){
@@ -2970,7 +3087,623 @@ function openSettings(focus){
 }
 
 /* ================= BOOT ================= */
-const VIEWS={verbes:viewVerbes,exos:viewExos,notebook:viewNotebook,today:viewToday,journee:viewJournee,textes:viewTextes,parler:viewParler,mots:viewMots,grammaire:viewGrammaire,carnet:viewCarnet,progres:viewProgres};
+
+/* ================= ÉCOUTE ENGINE: free neural voices (Piper) that run on this device ================= */
+/* Voices are downloaded once (about 60 MB each) from Hugging Face and kept in the browser.
+   The text is turned into phonemes (espeak-ng compiled to WebAssembly), then the voice model
+   (onnxruntime-web) makes the sound. Nothing is sent to any server, and it costs nothing. */
+const Piper={
+  ORT:'https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/',
+  PH_JS:'https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/dist/piper-DeOu3H9E.js',
+  PH:'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize',
+  HF:['https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/','https://huggingface.co/diffusionstudio/piper-voices/resolve/main/'],
+  CACHE:'cahier-voices-v1',
+  RATE:22050,
+  VOICES:{
+    'fr_FR-siwis-medium':{lang:'fr',label:'Siwis · female (recommended)'},
+    'fr_FR-tom-medium':{lang:'fr',label:'Tom · male'},
+    'fr_FR-gilles-low':{lang:'fr',label:'Gilles · male, lighter'},
+    'en_US-lessac-medium':{lang:'en',label:'Lessac · US female (recommended)'},
+    'en_GB-alba-medium':{lang:'en',label:'Alba · UK female'},
+    'en_US-ryan-medium':{lang:'en',label:'Ryan · US male'}
+  },
+  _ort:null,_phFactory:null,_phFiles:null,_sess:{},_cfg:{},
+  usable(){return !IN_CLAUDE&&/^https?:/.test(location.protocol)&&typeof WebAssembly==='object';},
+  path(id){const [loc,name,q]=id.split('-');return `${loc.split('_')[0]}/${loc}/${name}/${q}/${id}.onnx`;},
+  async cache(){try{return 'caches' in self?await caches.open(this.CACHE):null;}catch(e){return null;}},
+  /* fetch with progress, kept in Cache Storage so it is downloaded only once */
+  async getFile(urls,onp){
+    urls=[].concat(urls);const c=await this.cache();
+    if(c){for(const u of urls){try{const hit=await c.match(u);if(hit)return await hit.blob();}catch(e){}}}
+    let last;
+    for(const u of urls){
+      try{
+        const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+        const total=+(r.headers.get('Content-Length')||0);let got=0;const parts=[];
+        if(r.body&&r.body.getReader){const rd=r.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp&&onp(got,total);}}
+        else{const b=new Uint8Array(await r.arrayBuffer());parts.push(b);got=b.length;}
+        const blob=new Blob(parts);
+        if(c){try{await c.put(urls[0],new Response(blob,{headers:{'Content-Type':'application/octet-stream'}}));}catch(e){console.warn('voice cache',e);}}
+        return blob;
+      }catch(e){last=e;}
+    }
+    throw {code:'download',detail:String(last&&last.message||last)};
+  },
+  async has(id){const c=await this.cache();if(!c)return false;try{return !!(await c.match(this.HF[0]+this.path(id)));}catch(e){return false;}},
+  async remove(id){const c=await this.cache();if(!c)return;await c.delete(this.HF[0]+this.path(id));await c.delete(this.HF[0]+this.path(id)+'.json');delete this._sess[id];delete this._cfg[id];},
+  async removeAll(){try{await caches.delete(this.CACHE);}catch(e){}this._sess={};this._cfg={};this._phFiles=null;},
+  async usage(){const c=await this.cache();if(!c)return 0;let n=0;try{for(const k of await c.keys()){const r=await c.match(k);if(r){const b=await r.blob();n+=b.size;}}}catch(e){}return n;},
+  loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no({code:'download',detail:'could not load '+src.split('/').pop()});document.head.appendChild(s);});},
+  async ort(){
+    if(this._ort)return this._ort;
+    if(!window.ort)await this.loadScript(this.ORT+'ort.wasm.min.js');
+    const o=window.ort;o.env.wasm.wasmPaths=this.ORT;
+    o.env.wasm.numThreads=self.crossOriginIsolated?Math.min(4,navigator.hardwareConcurrency||1):1;
+    this._ort=o;return o;
+  },
+  async phonemizer(onp){
+    if(!this._phFactory){const m=await import(this.PH_JS);this._phFactory=m.createPiperPhonemize;}
+    if(!this._phFiles){
+      const [w,d]=await Promise.all([this.getFile(this.PH+'.wasm'),this.getFile(this.PH+'.data',onp)]);
+      this._phFiles={wasm:URL.createObjectURL(new Blob([w],{type:'application/wasm'})),data:URL.createObjectURL(d)};
+    }
+    return this._phFiles;
+  },
+  /* text → phoneme ids, using the voice's espeak language */
+  async phonemes(text,lang){
+    const f=await this.phonemizer();
+    return new Promise((ok,no)=>{
+      let done=false;
+      this._phFactory({
+        print:l=>{if(done)return;try{const j=JSON.parse(l);if(j&&j.phoneme_ids){done=true;ok(j.phoneme_ids);}}catch(e){}},
+        printErr:e=>{console.warn('phonemizer:',e);},
+        locateFile:p=>p.endsWith('.wasm')?f.wasm:p.endsWith('.data')?f.data:p
+      }).then(m=>{
+        try{m.callMain(['-l',lang,'--input',JSON.stringify([{text}]),'--espeak_data','/espeak-ng-data']);}catch(e){if(!done){done=true;no({code:'phonemes',detail:String(e)});}}
+        setTimeout(()=>{if(!done){done=true;ok([]);}},50);
+      },e=>{if(!done){done=true;no({code:'phonemes',detail:String(e)});}});
+    });
+  },
+  async config(id,onp){
+    if(this._cfg[id])return this._cfg[id];
+    const b=await this.getFile(this.HF.map(h=>h+this.path(id)+'.json'));
+    return this._cfg[id]=JSON.parse(await b.text());
+  },
+  /* download a voice (and the shared phoneme files) with progress, without loading it */
+  async download(id,onp){
+    const parts={ph:[0,18077249],cfg:[0,1],model:[0,63e6]};
+    const tell=()=>{if(!onp)return;let g=0,t=0;for(const [a,b] of Object.values(parts)){g+=a;t+=Math.max(a,b);}onp(g,t);};
+    await this.phonemizer((g,t)=>{parts.ph=[g,t||parts.ph[1]];tell();});parts.ph=[parts.ph[1],parts.ph[1]];
+    await this.config(id);parts.cfg=[1,1];tell();
+    await this.getFile(this.HF.map(h=>h+this.path(id)),(g,t)=>{parts.model=[g,t||parts.model[1]];tell();});
+  },
+  async session(id,onp){
+    if(this._sess[id])return this._sess[id];
+    const o=await this.ort();await this.config(id);
+    const b=await this.getFile(this.HF.map(h=>h+this.path(id)),onp);
+    const s=await o.InferenceSession.create(new Uint8Array(await b.arrayBuffer()),{executionProviders:['wasm']});
+    /* keep at most two voices in memory (one French, one English) */
+    const keys=Object.keys(this._sess);if(keys.length>=2){const k=keys.find(x=>this.VOICES[x]&&this.VOICES[id]&&this.VOICES[x].lang===this.VOICES[id].lang)||keys[0];try{this._sess[k].release&&this._sess[k].release();}catch(e){}delete this._sess[k];}
+    return this._sess[id]=s;
+  },
+  /* one sentence → mono Float32 samples at Piper.RATE */
+  async synth(text,id,speed=1){
+    const o=await this.ort(),cfg=await this.config(id),sess=await this.session(id);
+    const ids=await this.phonemes(text,cfg.espeak.voice);
+    if(!ids.length)return new Float32Array(0);
+    const inf=cfg.inference||{};
+    const feeds={
+      input:new o.Tensor('int64',BigInt64Array.from(ids,BigInt),[1,ids.length]),
+      input_lengths:new o.Tensor('int64',BigInt64Array.from([BigInt(ids.length)]),[1]),
+      scales:new o.Tensor('float32',Float32Array.from([inf.noise_scale??0.667,(inf.length_scale??1)/speed,inf.noise_w??0.8]),[3])
+    };
+    if(cfg.speaker_id_map&&Object.keys(cfg.speaker_id_map).length)feeds.sid=new o.Tensor('int64',BigInt64Array.from([0n]),[1]);
+    const out=await sess.run(feeds);
+    const data=(out.output||out[sess.outputNames[0]]).data;
+    return resample(Float32Array.from(data),cfg.audio.sample_rate||22050,this.RATE);
+  }
+};
+function resample(x,from,to){
+  if(from===to)return x;
+  const n=Math.round(x.length*to/from),y=new Float32Array(n),r=from/to;
+  for(let i=0;i<n;i++){const p=i*r,j=Math.floor(p),f=p-j;y[i]=(x[j]||0)*(1-f)+(x[j+1]||0)*f;}
+  return y;
+}
+
+/* ================= ÉCOUTE STORAGE: audio stays on this device (IndexedDB) ================= */
+const AudioDB={_db:null,
+  open(){
+    if(this._db)return this._db;
+    return this._db=new Promise((ok,no)=>{
+      try{const r=indexedDB.open('cahier-audio',1);
+        r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('clips'))d.createObjectStore('clips');if(!d.objectStoreNames.contains('sessions'))d.createObjectStore('sessions');};
+        r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}
+    });
+  },
+  async tx(store,mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction(store,mode);const s=t.objectStore(store);let res;Promise.resolve(fn(s)).then(v=>res=v);t.oncomplete=()=>ok(res);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});},
+  req(r){return new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});},
+  async get(store,k){try{const d=await this.open();return await this.req(d.transaction(store).objectStore(store).get(k));}catch(e){return undefined;}},
+  async put(store,k,v){try{const d=await this.open();await new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error);});return true;}catch(e){console.warn('audio save',e);return false;}},
+  async del(store,k){try{const d=await this.open();await new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).delete(k);t.oncomplete=ok;t.onerror=()=>no(t.error);});}catch(e){}},
+  async all(store){try{const d=await this.open();const s=d.transaction(store).objectStore(store);const [ks,vs]=await Promise.all([this.req(s.getAllKeys()),this.req(s.getAll())]);return ks.map((k,i)=>[k,vs[i]]);}catch(e){return [];}},
+  async clear(store){try{const d=await this.open();await new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).clear();t.oncomplete=ok;t.onerror=()=>no(t.error);});}catch(e){}},
+  /* keep the clip cache under ~150 MB: drop the least recently used */
+  async pruneClips(maxBytes=150e6){
+    const all=await this.all('clips');let tot=all.reduce((a,[,v])=>a+(v&&v.pcm?v.pcm.byteLength:0),0);if(tot<=maxBytes)return;
+    all.sort((a,b)=>(a[1].used||0)-(b[1].used||0));
+    for(const [k,v] of all){if(tot<=maxBytes*0.8)break;tot-=v.pcm?v.pcm.byteLength:0;await this.del('clips',k);}
+  }
+};
+
+/* ================= ÉCOUTE AUDIO FILE: join the clips, add the pauses, encode MP3 ================= */
+const LAME_URL='https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';
+function wavBlob(f32,rate){
+  const n=f32.length,dv=new DataView(new ArrayBuffer(44+n*2));
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,f32[i]));dv.setInt16(44+i*2,s<0?s*32768:s*32767,true);}
+  return new Blob([dv.buffer],{type:'audio/wav'});
+}
+function mp3Blob(f32,rate,onp){
+  return new Promise((ok,no)=>{
+    let wk;
+    try{
+      const src=`importScripts(${JSON.stringify(LAME_URL)});onmessage=e=>{const {pcm,rate}=e.data;const enc=new lamejs.Mp3Encoder(1,rate,64);const out=[];const n=pcm.length,B=1152*20;const i16=new Int16Array(B);
+        for(let i=0;i<n;i+=B){const m=Math.min(B,n-i);for(let j=0;j<m;j++){const s=pcm[i+j];i16[j]=s<0?Math.max(-32768,s*32768):Math.min(32767,s*32767);}const b=enc.encodeBuffer(i16.subarray(0,m));if(b.length)out.push(new Uint8Array(b));if((i/B)%25===0)postMessage({p:i/n});}
+        const f=enc.flush();if(f.length)out.push(new Uint8Array(f));postMessage({done:new Blob(out,{type:'audio/mpeg'})});};`;
+      wk=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    }catch(e){no(e);return;}
+    const t=setTimeout(()=>{wk.terminate();no({code:'timeout'});},240000);
+    wk.onmessage=e=>{if(e.data.done){clearTimeout(t);wk.terminate();ok(e.data.done);}else onp&&onp(e.data.p);};
+    wk.onerror=e=>{clearTimeout(t);wk.terminate();no(e);};
+    wk.postMessage({pcm:f32,rate},[f32.buffer]);
+  });
+}
+
+/* ================= ÉCOUTE: daily listening — the text, then its vocabulary, then a recall quiz ================= */
+const EC_INT=[0,1,3,7,14,30];
+const EC={busy:false,cancel:false,url:null,rec:null,liveOn:false};
+function ecState(){
+  const L=ST.listen&&typeof ST.listen==='object'?ST.listen:(ST.listen={});
+  if(!L.set||typeof L.set!=='object')L.set={};
+  for(const [k,v] of Object.entries({pause:5,twice:true,meaning:true,textEnd:false,frVoice:'fr_FR-siwis-medium',enVoice:'en_US-lessac-medium',frSpeed:0.9,perPart:6,review:8,count:'normal'}))if(L.set[k]===undefined)L.set[k]=v;
+  if(!L.decks||typeof L.decks!=='object'||Array.isArray(L.decks))L.decks={};
+  return L;
+}
+function mergeListen(a,b,dead){
+  a=a&&typeof a==='object'?a:{};b=b&&typeof b==='object'?b:{};
+  const out={...b,...a,decks:{}};out.set={...(b.set||{}),...(a.set||{})};
+  for(const src of [b.decks||{},a.decks||{}])for(const [k,d] of Object.entries(src)){if(!d||dead[k])continue;const e=out.decks[k];if(!e||(d.updatedAt||0)>=(e.updatedAt||0))out.decks[k]=JSON.parse(JSON.stringify(d));}
+  for(const d of Object.values(out.decks))d.items=(d.items||[]).filter(it=>it&&!dead[it.id]);
+  out.log={...(b.log||{}),...(a.log||{})};
+  return out;
+}
+const ecText=d=>d?allTexts().find(t=>t.id===d.textId):null;
+function ecDeck(textId,create){
+  const L=ecState(),id='L'+textId;let d=L.decks[id];
+  if(!d&&create){const t=allTexts().find(x=>x.id===textId);d=L.decks[id]={id,textId,title:t?t.title:'Texte',items:[],part:0,created:Date.now(),updatedAt:Date.now()};}
+  return d||null;
+}
+function ecTouch(d){if(d)d.updatedAt=Date.now();save();}
+/* the text cut into parts of a few sentences: one part a day */
+function ecParts(t){
+  const N=t.sentences.length,n=+ecState().set.perPart||0;
+  if(!n||N<=n)return [t.sentences.map((_,i)=>i)];
+  const out=[];for(let i=0;i<N;i+=n)out.push(Array.from({length:Math.min(n,N-i)},(_,j)=>i+j));
+  if(out.length>1&&out[out.length-1].length<3){const l=out.pop();out[out.length-1].push(...l);}
+  return out;
+}
+function ecPartOf(it,parts){const s=Math.max(0,(+it.s||1)-1);const k=parts.findIndex(p=>p.includes(s));return k<0?parts.length-1:k;}
+function ecPlan(d){
+  const L=ecState(),S=L.set,t=ecText(d);if(!t)return null;
+  const parts=ecParts(t),k=Math.min(d.part||0,parts.length-1),idx=parts[k];
+  const fresh=d.items.filter(it=>ecPartOf(it,parts)===k);
+  const today=dayKey(),rev=[];
+  for(const dd of Object.values(L.decks))for(const it of dd.items||[]){if(fresh.includes(it)||!it.en)continue;if((it.box||0)>0&&(it.dueDay||'')<=today)rev.push(it);}
+  rev.sort((a,b)=>(a.dueDay||'').localeCompare(b.dueDay||'')||(a.box||0)-(b.box||0));
+  return {d,t,k,n:parts.length,sents:idx.map(i=>t.sentences[i].fr),fresh,review:rev.slice(0,+S.review||0)};
+}
+function ecSig(p){const S=ecState().set;return JSON.stringify([p.t.title,p.k,p.sents,p.fresh.map(i=>[i.fr,i.en,i.ex]),p.review.map(i=>[i.fr,i.en]),S.pause,S.twice,S.meaning,S.textEnd,S.frVoice,S.enVoice,S.frSpeed]);}
+/* the session as a list of lines to speak, pauses and chapter marks */
+function ecScript(p){
+  const S=ecState().set,seg=[];
+  const say=(l,text,pause)=>{const parts=l==='fr'?splitSentences(text):[String(text||'').trim()].filter(Boolean);parts.forEach((x,i)=>seg.push({l,x:x.replace(/[«»"“”]/g,'').trim(),p:i<parts.length-1?0.35:pause}));};
+  const mark=m=>seg.push({m});
+  say('fr',`Écoute du jour. ${p.t.title}.${p.n>1?` Partie ${p.k+1} sur ${p.n}.`:''}`,1);
+  mark('Texte');p.sents.forEach((s,i)=>say('fr',s,i===p.sents.length-1?1.8:0.7));
+  if(p.fresh.length){
+    mark('Vocabulaire');say('fr','Le vocabulaire.',1);
+    p.fresh.forEach(it=>{say('fr',it.fr,0.8);if(S.meaning&&it.en)say('en',it.en,0.8);if(it.ex)say('fr',it.ex,1.6);else if(seg.length)seg[seg.length-1].p=1.4;});
+  }
+  const quiz=shuffle([...p.fresh,...p.review]).filter(it=>it.en&&it.fr);
+  if(quiz.length){
+    mark('Rappel');say('fr',"À vous ! Écoutez l'anglais, et dites-le en français.",1.5);
+    quiz.forEach(it=>{say('en',it.en,+S.pause||5);say('fr',it.fr,S.twice?0.9:1.6);if(S.twice)say('fr',it.fr,1.6);});
+  }
+  if(S.textEnd){mark('Texte, encore');say('fr','Encore une fois, le texte.',1);p.sents.forEach(s=>say('fr',s,0.7));}
+  say('fr',"C'est fini pour aujourd'hui. Bravo !",0.6);
+  return seg;
+}
+function ecEstimate(seg){const S=ecState().set;let t=0;for(const s of seg)if(s.x)t+=s.x.length/(s.l==='fr'?13*(+S.frSpeed||1):14)+0.4+s.p;return t;}
+const ecMin=sec=>sec<60?Math.round(sec)+' s':Math.round(sec/60)+' min';
+function f32ToI16(f){const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){const s=f[i];o[i]=s<0?Math.max(-32768,s*32768):Math.min(32767,s*32767);}return o;}
+function trimSil(f,R){let a=0,b=f.length;const th=0.012;while(a<b&&Math.abs(f[a])<th)a++;while(b>a&&Math.abs(f[b-1])<th)b--;const k=Math.round(0.04*R);return f.subarray(Math.max(0,a-k),Math.min(f.length,b+k));}
+/* make the audio file on this device */
+async function ecMake(p,onp){
+  const S=ecState().set,R=Piper.RATE,seg=ecScript(p),speech=seg.filter(s=>s.x);
+  for(const id of [S.frVoice,S.enVoice])if(!(await Piper.has(id))){onp({stage:'download',f:0,id});await Piper.download(id,(g,t)=>onp({stage:'download',f:t?g/t:0,id}));}
+  onp({stage:'load',f:0});await Piper.session(S.frVoice);await Piper.session(S.enVoice);
+  let i=0;
+  for(const s of speech){
+    if(EC.cancel)throw {code:'cancelled'};
+    const vid=s.l==='fr'?S.frVoice:S.enVoice,sp=s.l==='fr'?(+S.frSpeed||1):1,key=vid+'|'+sp+'|'+s.x;
+    const c=await AudioDB.get('clips',key);
+    if(c&&c.pcm){s.pcm=c.pcm;AudioDB.put('clips',key,{pcm:c.pcm,used:Date.now()});}
+    else{s.pcm=f32ToI16(trimSil(await Piper.synth(s.x,vid,sp),R));await AudioDB.put('clips',key,{pcm:s.pcm,used:Date.now()});}
+    i++;onp({stage:'voice',f:i/speech.length});await new Promise(r=>setTimeout(r,0));
+  }
+  let total=0;for(const s of seg)if(s.x)total+=s.pcm.length+Math.round(s.p*R);
+  const out=new Float32Array(total),marks=[];let pos=0;
+  for(const s of seg){if(s.m){marks.push({t:pos/R,m:s.m});continue;}const a=s.pcm;for(let j=0;j<a.length;j++)out[pos+j]=a[j]/32768;pos+=a.length+Math.round(s.p*R);}
+  onp({stage:'encode',f:0});
+  let blob;try{blob=await mp3Blob(out.slice(),R,f=>onp({stage:'encode',f}));}catch(e){console.warn('mp3',e);blob=wavBlob(out,R);}
+  AudioDB.pruneClips();
+  return {blob,marks,dur:total/R};
+}
+async function ecSaveRec(rec){
+  await AudioDB.put('sessions',rec.key,rec);
+  const all=(await AudioDB.all('sessions')).sort((a,b)=>(b[1].made||0)-(a[1].made||0));
+  for(const [k] of all.slice(8))await AudioDB.del('sessions',k);
+}
+/* after listening: words you knew come back later, words you forgot come back tomorrow */
+function ecDone(rec,forgot){
+  const L=ecState(),all=new Map();
+  for(const dd of Object.values(L.decks))for(const it of dd.items||[])all.set(it.id,[dd,it]);
+  for(const id of [...(rec.fresh||[]),...(rec.review||[])]){
+    const e=all.get(id);if(!e)continue;const it=e[1];
+    it.box=forgot.has(id)?1:Math.min((it.box||0)+1,5);
+    const dt=new Date();dt.setDate(dt.getDate()+EC_INT[it.box]);it.dueDay=dayKey(dt);it.heard=(it.heard||0)+1;e[0].updatedAt=Date.now();
+  }
+  const d=L.decks[rec.deck];
+  if(d&&rec.part===(d.part||0)){const t=ecText(d),n=t?ecParts(t).length:1;if((d.part||0)<n-1)d.part=(d.part||0)+1;else d.finished=Date.now();d.updatedAt=Date.now();}
+  L.log=L.log||{};const dk=dayKey();(L.log[dk]=L.log[dk]||[]).push(rec.deck+':'+rec.part);
+  const ks=Object.keys(L.log).sort();ks.slice(0,Math.max(0,ks.length-60)).forEach(k=>delete L.log[k]);
+  act('listen',1);
+}
+/* live mode: no file, the device voice reads it now (screen must stay on) */
+function ecEnVoice(){try{const v=speechSynthesis.getVoices().filter(x=>/^en[-_]/i.test(x.lang));return v.find(x=>/en[-_](US|GB)/i.test(x.lang)&&/(premium|enhanced|natural|samantha|daniel|google)/i.test(x.name))||v.find(x=>/en[-_]US/i.test(x.lang))||v[0]||null;}catch(e){return null;}}
+function ecSpeak(text,l){
+  return new Promise(ok=>{
+    if(!TTS.ok){setTimeout(ok,600);return;}
+    let fin=false;const done=()=>{if(!fin){fin=true;clearTimeout(t);ok();}};
+    const u=new SpeechSynthesisUtterance(text);
+    if(l==='fr'){u.lang='fr-FR';const v=TTS.voice();if(v)u.voice=v;u.rate=ST.rate||0.9;}else{u.lang='en-US';const v=ecEnVoice();if(v)u.voice=v;u.rate=1;}
+    u.onend=done;u.onerror=done;const t=setTimeout(done,2500+text.length*140);
+    try{speechSynthesis.speak(u);}catch(e){done();}
+  });
+}
+async function ecLive(seg,onLine){
+  EC.liveOn=true;
+  for(let i=0;i<seg.length&&EC.liveOn;i++){
+    const s=seg[i];if(s.m){onLine({m:s.m});continue;}
+    onLine({x:s.x,l:s.l,i,n:seg.length});await ecSpeak(s.x,s.l);if(!EC.liveOn)break;
+    await new Promise(r=>setTimeout(r,s.p*1000));
+  }
+  const was=EC.liveOn;EC.liveOn=false;return was;
+}
+function ecStopLive(){EC.liveOn=false;try{speechSynthesis.cancel();}catch(e){}}
+
+/* AI: pick the words and expressions, translate them, add an example */
+async function ecExtract(d,more){
+  const t=ecText(d);if(!t)throw {code:'invalid_json'};
+  const N=t.sentences.length,f={few:0.6,normal:1,many:1.5}[ecState().set.count]||1;
+  const n=Math.max(6,Math.min(more?15:40,Math.round(Math.max(10,Math.min(30,N*1.1))*f)));
+  const r=await AI.json(`A French learner (level ${ST.level}) will learn this text by listening to it every day.
+Numbered sentences:
+${t.sentences.map((s,i)=>`${i+1}. ${s.fr}`).join('\n')}
+${more&&d.items.length?`Already chosen (do not repeat): ${d.items.map(x=>x.fr).join('; ')}\n`:''}Pick the ${n} most useful words AND set expressions from the text (multi-word phrases, verb + preposition, idioms, connectors like « du coup »). Spread them over the whole text. Skip names, numbers and words any ${ST.level} learner already knows (le, être, très, avec…).
+Write each one in dictionary form: infinitive for verbs, with the article for nouns (« la boulangerie »); keep expressions as people say them.
+For each: the English meaning in this context (short), a NEW short everyday French example sentence (max 12 words, not copied from the text) and its English translation, and the number of the sentence where it appears.
+Reply with only JSON: {"items":[{"fr":"","en":"","kind":"word|expression","ex":"","exEn":"","s":1}]}`,{cache:false});
+  const have=new Set(d.items.map(x=>normAns(x.fr)));const add=[];
+  for(const x of (r&&r.items)||[]){if(!x||!x.fr||!x.en)continue;const k=normAns(x.fr);if(have.has(k))continue;have.add(k);
+    add.push({id:'l'+uid(),fr:String(x.fr).trim(),en:String(x.en).trim(),kind:x.kind==='expression'?'expression':'word',ex:String(x.ex||'').trim(),exEn:String(x.exEn||'').trim(),s:Math.max(1,Math.min(N,+x.s||1)),box:0});}
+  if(!add.length&&!more)throw {code:'invalid_json'};
+  d.items.push(...add);d.items.sort((a,b)=>(a.s||0)-(b.s||0));ecTouch(d);return add.length;
+}
+async function ecFill(fr,ctx){
+  return AI.json(`French word or expression « ${fr} »${ctx?` from this text: "${ctx.slice(0,600)}"`:''}. Reply with only JSON: {"fr":"dictionary form (infinitive for verbs, article for nouns)","en":"short English meaning in context","ex":"new short everyday French example sentence (max 12 words)","exEn":"its English translation"}`,{modelTier:'quick'});
+}
+function ecFromGlossary(d){
+  const t=ecText(d);if(!t)return 0;const have=new Set(d.items.map(x=>normAns(x.fr)));let n=0;
+  const words=[...(t.glossary||[]),...notebookWords().filter(w=>w.src===t.title||w.theme===t.title)];
+  for(const g of words){if(!g||!g.fr||have.has(normAns(g.fr)))continue;have.add(normAns(g.fr));
+    const head=normAns(g.fr).replace(/^(le|la|les|l'|un|une|se|s')\s*/,'').split(' ')[0].slice(0,5);
+    const si=t.sentences.findIndex(s=>normAns(s.fr).includes(head));
+    d.items.push({id:'l'+uid(),fr:g.fr,en:g.en||'',kind:/\s/.test(g.fr.replace(/^(le|la|les|un|une|l'|se|s')\s*/i,''))?'expression':'word',ex:typeof g.ex==='string'?g.ex:'',exEn:'',s:si>=0?si+1:1,box:0});n++;}
+  d.items.sort((a,b)=>(a.s||0)-(b.s||0));ecTouch(d);return n;
+}
+
+function viewEcoute(v){
+  if(params.deck){viewEcDeck(v);return;}
+  const L=ecState();
+  const decks=Object.values(L.decks).filter(d=>ecText(d)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  const cur=L.decks[L.cur]&&ecText(L.decks[L.cur])?L.decks[L.cur]:decks[0];
+  const p=cur?ecPlan(cur):null,seg=p?ecScript(p):null;
+  const canFile=Piper.usable();
+  const heardToday=(L.log&&L.log[dayKey()]||[]).length;
+  v.innerHTML=`<div class="stack-lg ec">
+   <div class="row between" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">Listen · remember · recall</div><h1>Écoute</h1>
+    <p class="muted">Every day: listen to a part of your text, then its words and expressions with examples, then a quiz. You hear the English, try to say the French, then hear the answer.</p></div>
+    <div class="row"><button class="btn" id="ec-pick" type="button">Choose a text</button><button class="btn" id="ec-add" type="button">+ Add a new text</button></div></div>
+   ${p?`<section class="card stack ec-today">
+     <div class="row between"><div class="stack" style="gap:2px"><div class="eyebrow">${heardToday?'Done today ✓ · listen again or go on':'Today’s listening'}</div><h2>${esc(p.t.title)}</h2>
+      <div class="small muted">${p.n>1?`Part ${p.k+1} of ${p.n} · `:''}${p.sents.length} sentence${p.sents.length>1?'s':''} · ${p.fresh.length} new word${p.fresh.length===1?'':'s'}${p.review.length?` · ${p.review.length} to review`:''} · about ${ecMin(ecEstimate(seg))}</div></div>
+      <button class="btn sm" type="button" data-go="ecoute" data-arg='${esc(JSON.stringify({deck:p.d.id}))}'>Edit words</button></div>
+     ${p.d.finished&&p.k===p.n-1?`<div class="note">You've reached the end of this text. Keep listening to the last part, choose another text, or <button class="btn sm" type="button" id="ec-restart">start it again</button></div>`:''}
+     ${!p.d.items.length?`<div class="note warn">No words yet for this text. <button class="btn sm" type="button" data-go="ecoute" data-arg='${esc(JSON.stringify({deck:p.d.id}))}'>Find the words</button></div>`:''}
+     <div id="ec-player"></div>
+     <div class="row" id="ec-actions">
+      ${canFile?`<button class="btn primary" id="ec-make" type="button">Make today's audio</button>`:''}
+      <button class="btn${canFile?'':' primary'}" id="ec-live" type="button">${ICON.tri.replace('<svg','<svg style="width:15px;height:15px;fill:currentColor;stroke:none"')} Play now${canFile?' (screen on)':''}</button>
+     </div>
+     <div id="ec-prog"></div>
+     ${canFile?'':`<p class="tiny muted">Here the device voice reads the session live, so keep the screen on. In the GitHub version of the app, it makes an audio file that keeps playing with the phone locked.</p>`}
+     <details class="ec-script"><summary class="small">What you'll hear</summary><ol class="small">${seg.filter(s=>s.x||s.m).map(s=>s.m?`<li class="ec-m">${esc(s.m)}</li>`:`<li class="${s.l}">${esc(s.x)}${s.p>=2?` <span class="muted">· ${s.p}s pause</span>`:''}</li>`).join('')}</ol></details>
+    </section>`:`<div class="empty stack" style="align-items:center"><b>Choose a text to start</b><span class="small">Your teacher's texts, stories you generated or the built-in texts all work.</span><button class="btn primary" type="button" id="ec-pick2">Choose a text</button></div>`}
+   ${decks.length?`<section class="stack"><h3>Your listening texts</h3><div class="list">${decks.map(d=>{const t=ecText(d),n=ecParts(t).length,k=Math.min(d.part||0,n-1);
+     return `<div class="li"><div class="grow"><b>${esc(t.title)}</b>${d===cur?' <span class="pill ok">Today</span>':''}<div class="tiny muted">${d.items.length} words · ${n>1?`part ${k+1}/${n}`:'whole text'}${d.finished?' · finished ✓':''}</div>
+      <div class="progress" style="margin-top:6px;max-width:220px"><i style="width:${Math.round(100*(d.finished?n:k)/n)}%"></i></div></div>
+      ${d!==cur?`<button class="btn sm" type="button" data-ec-cur="${esc(d.id)}">Listen to this</button>`:''}<button class="btn sm ghost" type="button" data-go="ecoute" data-arg='${esc(JSON.stringify({deck:d.id}))}'>Words</button></div>`;}).join('')}</div></section>`:''}
+   <details class="card ec-set"><summary><b>Audio settings</b> <span class="small muted">pause, voices, parts</span></summary><div class="stack" id="ec-set" style="margin-top:12px"></div></details>
+  </div>`;
+  $('#ec-pick').onclick=ecPicker;const p2=$('#ec-pick2');if(p2)p2.onclick=ecPicker;
+  $('#ec-add').onclick=()=>{openAddText();};
+  $$('[data-ec-cur]').forEach(b=>b.onclick=()=>{L.cur=b.dataset.ecCur;save();render();});
+  const rs=$('#ec-restart');if(rs)rs.onclick=()=>{cur.part=0;delete cur.finished;ecTouch(cur);render();};
+  ecSettings($('#ec-set'));
+  if(!p)return;
+  const prog=$('#ec-prog'),player=$('#ec-player');
+  const key=p.d.id+':'+p.k,sig=ecSig(p);
+  const paintPlayer=()=>{
+    const rec=EC.rec;if(!rec||rec.key!==key||!player.isConnected)return;
+    const stale=rec.sig!==sig;
+    const mk=$('#ec-make');if(mk&&!EC.busy){mk.textContent=stale?'Update the audio':'Make it again';mk.classList.toggle('primary',stale);}
+    player.innerHTML=`<div class="ec-player stack">
+      <div id="ec-player-slot"></div>
+      <div class="row ec-marks">${rec.marks.map(m=>`<button class="btn sm" type="button" data-t="${m.t}">${esc(m.m)} <span class="muted">${Math.floor(m.t/60)}:${pad(Math.floor(m.t%60))}</span></button>`).join('')}</div>
+      <div class="row"><button class="btn sm" id="ec-save" type="button">Save to Files / share</button><span class="tiny muted">${ecMin(rec.dur)} · made ${new Date(rec.made).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} ${new Date(rec.made).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}${stale?' · <b>your words or settings changed since: update it</b>':''}</span></div>
+      <div id="ec-after"><button class="btn sm ghost" type="button" id="ec-donebtn">I've listened to it ✓</button></div></div>`;
+    ecDock();
+    $$('[data-t]',player).forEach(b=>b.onclick=()=>{const au=EC.audio;au.currentTime=+b.dataset.t+0.01;au.play().catch(()=>{});});
+    $('#ec-save').onclick=()=>ecShare(rec);
+    $('#ec-donebtn').onclick=()=>ecAfter($('#ec-after'),rec);
+  };
+  const loadRec=async()=>{
+    if(EC.rec&&EC.rec.key===key&&EC.recMade===EC.rec.made){paintPlayer();return;}
+    const rec=await AudioDB.get('sessions',key);
+    if(!rec||!rec.blob)return;
+    ecUse(rec);paintPlayer();
+  };
+  if(EC.rec&&EC.rec.key===key)paintPlayer();else loadRec();
+  const mk=$('#ec-make');
+  if(mk)mk.onclick=async()=>{
+    if(EC.busy){EC.cancel=true;return;}
+    if(!p.fresh.length&&!p.review.length)toast('This part has no words yet: the audio will only read the text.');
+    EC.busy=true;EC.cancel=false;mk.textContent='Stop';ecStopLive();
+    let lock=null;try{lock=await navigator.wakeLock.request('screen');}catch(e){}
+    const lab={download:'Downloading the free voice (once only)…',load:'Loading the voices…',voice:'Making the audio…',encode:'Saving the file…'};
+    const paint=o=>{prog.innerHTML=`<div class="stack" style="gap:6px"><div class="small"><b>${lab[o.stage]||'Working…'}</b> ${Math.round((o.f||0)*100)}%${o.stage==='voice'?' · keep the app open':''}</div><div class="progress"><i style="width:${Math.round((o.f||0)*100)}%"></i></div></div>`;};
+    paint({stage:'load',f:0});
+    try{
+      const r=await ecMake(p,paint);
+      await ecSaveRec({key,deck:p.d.id,part:p.k,n:p.n,title:p.t.title,sig,made:Date.now(),blob:r.blob,marks:r.marks,dur:r.dur,fresh:p.fresh.map(i=>i.id),review:p.review.map(i=>i.id),words:[...p.fresh,...p.review].map(i=>({id:i.id,fr:i.fr,en:i.en}))});
+      prog.innerHTML=`<div class="note">Ready ✓ Press play, then you can lock your phone.</div>`;
+      ecUse(await AudioDB.get('sessions',key));paintPlayer();
+    }catch(e){
+      prog.innerHTML=e&&e.code==='cancelled'?'':`<div class="note warn">${esc(e&&e.code==='download'?'Could not download the voice. Check your internet connection and try again.':'Something went wrong while making the audio'+(e&&(e.detail||e.message)?` (${e.detail||e.message})`:'')+'. You can use “Play now” meanwhile.')}</div>`;
+      console.warn(e);
+    }
+    try{lock&&lock.release();}catch(e){}
+    EC.busy=false;const m2=$('#ec-make');if(m2){const ok=EC.rec&&EC.rec.key===key;const stale=ok&&EC.rec.sig!==sig;m2.textContent=ok?(stale?'Update the audio':'Make it again'):"Make today's audio";m2.classList.toggle('primary',!ok||stale);}
+  };
+  const lv=$('#ec-live');
+  lv.onclick=async()=>{
+    if(EC.liveOn){ecStopLive();return;}
+    if(EC.audio)EC.audio.pause();
+    if(!TTS.ok){toast('Read-aloud is not available in this browser.');return;}
+    const old=lv.innerHTML;lv.textContent='Stop';
+    const fin=await ecLive(seg,o=>{if(o.m)prog.innerHTML=`<div class="small"><b>${esc(o.m)}</b></div>`;else prog.innerHTML=`<div class="stack" style="gap:6px"><div class="ec-now ${o.l}">${esc(o.x)}</div><div class="progress"><i style="width:${Math.round(100*o.i/o.n)}%"></i></div></div>`;});
+    lv.innerHTML=old;prog.innerHTML='';
+    if(fin)ecAfter(prog,{deck:p.d.id,part:p.k,fresh:p.fresh.map(i=>i.id),review:p.review.map(i=>i.id),words:[...p.fresh,...p.review].map(i=>({id:i.id,fr:i.fr,en:i.en}))});
+  };
+}
+/* one audio element for the whole app, so it keeps playing when you move to another page */
+function ecUse(rec){
+  if(!rec||!rec.blob)return;
+  if(EC.audio){try{EC.audio.pause();}catch(e){}EC.audio.remove();}
+  if(EC.url)URL.revokeObjectURL(EC.url);
+  EC.rec=rec;EC.recMade=rec.made;EC.url=URL.createObjectURL(rec.blob);
+  const au=document.createElement('audio');au.controls=true;au.preload='metadata';au.setAttribute('playsinline','');au.src=EC.url;au.id='ec-audio';
+  EC.audio=au;ecMedia(au,rec);
+  au.addEventListener('ended',()=>{ecDock();const b=$('#ec-after');if(b&&route==='ecoute')ecAfter(b,rec);});
+  au.addEventListener('pause',()=>setTimeout(ecDock,50));au.addEventListener('play',ecDock);
+}
+function ecDock(){
+  const au=EC.audio;let mini=$('#ec-mini');
+  if(!au){if(mini)mini.hidden=true;return;}
+  const slot=$('#ec-player-slot');
+  if(slot){if(au.parentNode!==slot)slot.appendChild(au);if(mini)mini.hidden=true;return;}
+  if(!mini){
+    mini=document.createElement('div');mini.id='ec-mini';mini.hidden=true;
+    mini.innerHTML=`<button type="button" class="ec-pp" id="ec-mini-pp" aria-label="Play or pause"></button><button type="button" class="ec-mini-t grow" data-go="ecoute"><b id="ec-mini-title"></b><span class="progress"><i id="ec-mini-bar"></i></span></button><div id="ec-mini-slot" hidden></div>`;
+    document.body.appendChild(mini);
+    $('#ec-mini-pp').onclick=()=>{const a=EC.audio;if(!a)return;if(a.paused)a.play().catch(()=>{});else a.pause();};
+  }
+  const ms=$('#ec-mini-slot');if(au.parentNode!==ms)ms.appendChild(au);
+  const paint=()=>{const a=EC.audio;if(!a)return;$('#ec-mini-pp').innerHTML=a.paused?'<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>';
+    $('#ec-mini-title').textContent='Écoute · '+(EC.rec?EC.rec.title:'');$('#ec-mini-bar').style.width=(a.duration?100*a.currentTime/a.duration:0)+'%';};
+  if(!au.dataset.mini){au.dataset.mini='1';au.addEventListener('timeupdate',()=>{if(!$('#ec-mini').hidden)paint();});au.addEventListener('play',paint);au.addEventListener('pause',paint);}
+  paint();
+  mini.hidden=!(!au.ended&&(au.currentTime>0||!au.paused));
+}
+function ecMedia(au,rec){
+  if(!('mediaSession' in navigator))return;
+  const ms=navigator.mediaSession;
+  const set=()=>{try{ms.metadata=new MediaMetadata({title:rec.title+(rec.n>1?` · partie ${rec.part+1}/${rec.n}`:''),artist:'Écoute — Cahier de Français',album:'Cahier de Français'});}catch(e){}
+    const jump=dir=>{const t=au.currentTime,ms_=rec.marks.map(m=>m.t);let tgt;if(dir>0)tgt=ms_.find(x=>x>t+0.5);else{const prev=ms_.filter(x=>x<t-2);tgt=prev.length?prev[prev.length-1]:0;}if(tgt!=null)au.currentTime=tgt;};
+    const h={play:()=>au.play(),pause:()=>au.pause(),seekbackward:()=>{au.currentTime=Math.max(0,au.currentTime-10);},seekforward:()=>{au.currentTime=Math.min(au.duration||1e9,au.currentTime+10);},previoustrack:()=>jump(-1),nexttrack:()=>jump(1)};
+    for(const [k,f] of Object.entries(h)){try{ms.setActionHandler(k,f);}catch(e){}}};
+  au.addEventListener('play',set);
+}
+async function ecShare(rec){
+  const ext=rec.blob.type==='audio/mpeg'?'mp3':'wav';
+  const name=`Ecoute - ${String(rec.title).replace(/[^\p{L}\p{N} _.-]+/gu,'').trim().slice(0,40)}${rec.n>1?` - partie ${rec.part+1}`:''}.${ext}`;
+  const file=new File([rec.blob],name,{type:rec.blob.type});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
+}
+function ecAfter(box,rec){
+  if(!box)return;
+  const words=rec.words||[];
+  box.innerHTML=`<div class="card flat stack ec-check"><b>Well done! Which ones didn't come to you?</b>
+   <p class="small muted">Tap the words you couldn't remember. They'll come back tomorrow; the others come back later and later.</p>
+   <div class="row" style="gap:6px">${words.map(w=>`<button type="button" class="ec-chip" aria-pressed="false" data-w="${esc(w.id)}"><b>${esc(w.fr)}</b> <span>${esc(w.en)}</span></button>`).join('')||'<span class="small muted">No words in this session.</span>'}</div>
+   <div class="row"><button class="btn primary" type="button" id="ec-fin">Done for today</button><button class="btn ghost" type="button" id="ec-later">Not now</button></div></div>`;
+  $$('.ec-chip',box).forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true'));
+  $('#ec-later',box).onclick=()=>{box.innerHTML='';};
+  $('#ec-fin',box).onclick=()=>{const forgot=new Set($$('.ec-chip[aria-pressed="true"]',box).map(b=>b.dataset.w));ecDone(rec,forgot);toast(forgot.size?`Saved ✓ ${forgot.size} word${forgot.size>1?'s':''} will come back tomorrow.`:'Saved ✓ See you tomorrow for the next part.',true);render();};
+  box.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function ecPicker(){
+  const L=ecState(),ts=allTexts();
+  const mine=ts.filter(t=>t.source==='prof'||t.source==='ai'),built=ts.filter(t=>!mine.includes(t));
+  const row=t=>{const d=L.decks['L'+t.id];return `<button type="button" class="li" data-pick="${esc(t.id)}" style="width:100%;border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;cursor:pointer"><span class="grow"><b>${esc(t.title)}</b><br><span class="small muted">${esc(t.level||'')} · ${t.sentences.length} sentences${t.source==='prof'?' · teacher':t.source==='ai'?' · story':''}${d?` · ${d.items.length} words ready`:''}</span></span></button>`;};
+  openModal(`<div class="stack"><div class="row between"><h2>Choose a text</h2><button class="btn ghost sm" data-close type="button">Close</button></div>
+    <button class="btn" type="button" id="pk-new">+ Add a new text (paste or photo)</button>
+    ${mine.length?`<h3>My texts</h3><div class="list">${mine.map(row).join('')}</div>`:''}
+    <h3>Built-in texts</h3><div class="list">${built.map(row).join('')}</div></div>`,(sheet,close)=>{
+    $('#pk-new',sheet).onclick=()=>{close();openAddText();};
+    $$('[data-pick]',sheet).forEach(b=>b.onclick=()=>{const d=ecDeck(b.dataset.pick,true);L.cur=d.id;ecTouch(d);close();go('ecoute',d.items.length?{}:{deck:d.id,auto:1});});
+  });
+}
+function viewEcDeck(v){
+  const L=ecState(),d=L.decks[params.deck],t=ecText(d);
+  if(!d||!t){go('ecoute');return;}
+  const parts=ecParts(t),k=Math.min(d.part||0,parts.length-1);
+  const byPart=parts.map((_,i)=>d.items.filter(it=>ecPartOf(it,parts)===i));
+  const boxLab=b=>!b?'new':b>=4?'known':'learning';
+  v.innerHTML=`<div class="stack-lg ec">
+   <div class="stack" style="gap:6px"><button class="btn ghost sm" type="button" data-go="ecoute" style="align-self:flex-start">← Écoute</button><div class="eyebrow">Words for listening</div><h1>${esc(t.title)}</h1>
+    <p class="muted">These words and expressions are read after the text, then used in the quiz. Change anything: it's saved${GistSync.on()||IN_CLAUDE?' and synced to your other devices':''}.</p></div>
+   <div class="row">
+    <button class="btn primary" type="button" id="ed-ai" data-needs-ai ${AI.on()?'':'disabled'}>${d.items.length?'Find more words with AI':'Find the words with AI'}</button>
+    <button class="btn" type="button" id="ed-add">+ Add a word or expression</button>
+    ${(t.glossary||[]).length?`<button class="btn" type="button" id="ed-gl">Use the text's word list</button>`:''}
+    ${d.items.length?`<button class="btn" type="button" id="ed-nb">Add all to Mes mots</button>`:''}
+   </div>
+   <div data-ai-gate>${aiGate()}</div><div id="ed-out"></div>
+   ${parts.map((idx,i)=>`<section class="stack" style="gap:8px"><div class="row between"><h3>${parts.length>1?`Part ${i+1}`:'Whole text'}${i===k?' <span class="pill ok">Today</span>':''}</h3>${i!==k?`<button class="btn sm ghost" type="button" data-setpart="${i}">Listen to this part today</button>`:''}</div>
+     <p class="small ec-src">${idx.map(j=>esc(t.sentences[j].fr)).join(' ')}</p>
+     ${byPart[i].length?`<div class="list">${byPart[i].map(it=>`<div class="li ec-it"><div class="grow"><div><b>${esc(it.fr)}</b> <span class="muted">— ${esc(it.en||'(no meaning yet)')}</span></div>${it.ex?`<div class="small ec-ex">${esc(it.ex)}${it.exEn?` <span class="muted">· ${esc(it.exEn)}</span>`:''}</div>`:''}<div class="tiny muted">${it.kind==='expression'?'expression · ':''}${boxLab(it.box)}${it.dueDay&&it.box?` · next ${it.dueDay<=dayKey()?'today':new Date(it.dueDay+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`:''}</div></div>
+       ${spk(it.fr)}<button class="btn sm ghost" type="button" data-edit="${esc(it.id)}">Edit</button></div>`).join('')}</div>`:`<div class="small muted">No words in this part yet.</div>`}
+    </section>`).join('')}
+   <div class="row"><button class="btn sm ghost danger" type="button" id="ed-del">Remove this text from Écoute</button></div>
+  </div>`;
+  const out=$('#ed-out');
+  const runAI=async()=>{const b=$('#ed-ai');b.disabled=true;out.innerHTML=thinking('Picking the words and expressions…');
+    try{const n=await ecExtract(d,d.items.length>0);toast(n?`${n} words added ✓`:'No new words found.',!!n);render();}
+    catch(e){out.innerHTML=`<div class="note warn">${esc(aiMsg(e))}</div>`;b.disabled=!AI.on();}};
+  $('#ed-ai').onclick=runAI;
+  if(params.auto&&!d.items.length){params.auto=0;if(AI.on())runAI();else if((t.glossary||[]).length){ecFromGlossary(d);render();}}
+  $('#ed-add').onclick=()=>ecEdit(d,null);
+  const gl=$('#ed-gl');if(gl)gl.onclick=()=>{const n=ecFromGlossary(d);toast(n?`${n} words added ✓`:'Already added.',!!n);render();};
+  const nb=$('#ed-nb');if(nb)nb.onclick=()=>{let n=0;for(const it of d.items){if(!findWord(it.fr)){ST.customVocab.push({id:'c'+uid(),fr:it.fr,en:it.en,ex:it.ex||'',level:t.level||ST.level,theme:t.title,src:t.title,custom:1,added:Date.now()});n++;}}save();paintChrome();toast(n?`${n} words added to Mes mots ✓`:'They are already in Mes mots.',!!n);};
+  $$('[data-setpart]').forEach(b=>b.onclick=()=>{d.part=+b.dataset.setpart;delete d.finished;L.cur=d.id;ecTouch(d);render();toast('Today’s part changed ✓',true);});
+  $$('[data-edit]').forEach(b=>b.onclick=()=>ecEdit(d,d.items.find(x=>x.id===b.dataset.edit)));
+  $('#ed-del').onclick=()=>{const b=$('#ed-del');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to remove (the text itself stays)';return;}
+    tomb(d.id);delete L.decks[d.id];if(L.cur===d.id)delete L.cur;save();go('ecoute');};
+}
+function ecEdit(d,it){
+  const t=ecText(d),parts=ecParts(t),isNew=!it;
+  const cur=it||{fr:'',en:'',ex:'',exEn:'',s:(parts[Math.min(d.part||0,parts.length-1)][0]||0)+1};
+  openModal(`<div class="stack"><div class="row between"><h2>${isNew?'Add a word or expression':'Edit'}</h2><button class="btn ghost sm" data-close type="button">Cancel</button></div>
+    <div><label class="lbl" for="ee-fr">French</label><input type="text" id="ee-fr" value="${esc(cur.fr)}" placeholder="e.g. avoir hâte de" autocomplete="off"></div>
+    ${AI.on()?`<div><button class="btn sm" type="button" id="ee-ai">Find the meaning and an example with AI</button></div>`:''}
+    <div><label class="lbl" for="ee-en">English meaning</label><input type="text" id="ee-en" value="${esc(cur.en)}" placeholder="e.g. to look forward to" data-noaccent="1"></div>
+    <div><label class="lbl" for="ee-ex">Example in French (optional)</label><input type="text" id="ee-ex" value="${esc(cur.ex||'')}"></div>
+    <div><label class="lbl" for="ee-exen">Example in English (optional, not read aloud)</label><input type="text" id="ee-exen" value="${esc(cur.exEn||'')}" data-noaccent="1"></div>
+    ${parts.length>1?`<div><label class="lbl" for="ee-part">Part</label><select id="ee-part">${parts.map((idx,i)=>`<option value="${idx[0]+1}" ${ecPartOf(cur,parts)===i?'selected':''}>Part ${i+1}</option>`).join('')}</select></div>`:''}
+    <div id="ee-msg"></div>
+    <div class="row between"><button class="btn primary" type="button" id="ee-ok">Save</button>${isNew?'':`<button class="btn ghost danger" type="button" id="ee-del">Delete</button>`}</div></div>`,(sheet,close)=>{
+    const ai=$('#ee-ai',sheet);
+    if(ai)ai.onclick=async()=>{const fr=$('#ee-fr',sheet).value.trim();if(!fr){toast('Write the French first.');return;}ai.disabled=true;ai.textContent='Looking it up…';
+      try{const ctxS=t.sentences.map(s=>s.fr).find(s=>normAns(s).includes(normAns(fr).split(' ').slice(-1)[0]))||'';const r=await ecFill(fr,ctxS||t.sentences.slice(0,3).map(s=>s.fr).join(' '));
+        if(r){if(r.fr&&isNew)$('#ee-fr',sheet).value=r.fr;if(r.en)$('#ee-en',sheet).value=r.en;if(r.ex)$('#ee-ex',sheet).value=r.ex;if(r.exEn)$('#ee-exen',sheet).value=r.exEn;}
+        ai.textContent='Done ✓';}catch(e){ai.disabled=false;ai.textContent='Find the meaning and an example with AI';$('#ee-msg',sheet).innerHTML=`<div class="note warn">${esc(aiMsg(e))}</div>`;}};
+    $('#ee-ok',sheet).onclick=()=>{
+      const fr=$('#ee-fr',sheet).value.trim();if(!fr){toast('Write the French first.');return;}
+      const o=it||{id:'l'+uid(),box:0};
+      Object.assign(o,{fr,en:$('#ee-en',sheet).value.trim(),ex:$('#ee-ex',sheet).value.trim(),exEn:$('#ee-exen',sheet).value.trim(),kind:/\s/.test(fr.replace(/^(le|la|les|un|une|l'|se|s')\s*/i,''))?'expression':'word'});
+      const ps=$('#ee-part',sheet);if(ps)o.s=+ps.value;else if(!o.s)o.s=cur.s;
+      if(isNew)d.items.push(o);d.items.sort((a,b)=>(a.s||0)-(b.s||0));ecTouch(d);close();render();toast('Saved ✓',true);
+    };
+    const del=$('#ee-del',sheet);if(del)del.onclick=()=>{tomb(it.id);d.items=d.items.filter(x=>x!==it);ecTouch(d);close();render();};
+    setTimeout(()=>$('#ee-fr',sheet).focus(),50);
+  });
+}
+async function ecSettings(box){
+  const S=ecState().set,canFile=Piper.usable();
+  const vopts=lang=>Object.entries(Piper.VOICES).filter(([,v])=>v.lang===lang).map(([id,v])=>`<option value="${id}" ${S[lang==='fr'?'frVoice':'enVoice']===id?'selected':''}>${esc(v.label)}</option>`).join('');
+  box.innerHTML=`<div class="grid2">
+    <div><label class="lbl" for="es-pause">Time to remember: <b id="es-pv">${S.pause} s</b></label><input type="range" id="es-pause" min="2" max="12" step="1" value="${S.pause}"></div>
+    <div><label class="lbl" for="es-per">Sentences per day</label><select id="es-per">${[[3,'3'],[4,'4'],[6,'6'],[8,'8'],[12,'12'],[0,'Whole text']].map(([v,l])=>`<option value="${v}" ${+S.perPart===v?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div><label class="lbl" for="es-rev">Older words to review each day</label><select id="es-rev">${[0,5,8,12,20].map(v=>`<option ${+S.review===v?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div><label class="lbl" for="es-count">How many words the AI picks</label><select id="es-count">${[['few','Fewer'],['normal','Normal'],['many','More']].map(([v,l])=>`<option value="${v}" ${S.count===v?'selected':''}>${l}</option>`).join('')}</select></div>
+   </div>
+   <label class="row small" style="gap:8px"><input type="checkbox" id="es-mean" ${S.meaning?'checked':''}> Say the English meaning when learning each word</label>
+   <label class="row small" style="gap:8px"><input type="checkbox" id="es-twice" ${S.twice?'checked':''}> Say each quiz answer twice</label>
+   <label class="row small" style="gap:8px"><input type="checkbox" id="es-end" ${S.textEnd?'checked':''}> Read the text again at the end</label>
+   ${canFile?`<div class="grid2">
+    <div><label class="lbl" for="es-fr">French voice</label><select id="es-fr">${vopts('fr')}</select></div>
+    <div><label class="lbl" for="es-en">English voice</label><select id="es-en">${vopts('en')}</select></div>
+    <div><label class="lbl" for="es-sp">French speed</label><select id="es-sp">${[[0.8,'Slow'],[0.9,'A bit slower'],[1,'Normal']].map(([v,l])=>`<option value="${v}" ${+S.frSpeed===v?'selected':''}>${l}</option>`).join('')}</select></div>
+   </div>
+   <p class="tiny muted">Free voices that run on your phone (Piper). Each one downloads once (about 60 MB, best on Wi-Fi) and then works offline. Nothing is sent anywhere.</p>
+   <div class="row"><span class="small muted" id="es-use">Checking storage…</span><button class="btn sm ghost" type="button" id="es-try">Test the voices</button><button class="btn sm ghost danger" type="button" id="es-clr">Delete downloaded voices and audio</button></div>`
+   :`<p class="tiny muted">The live player uses your device's French voice (change it in Réglages) and its English voice.</p>`}`;
+  const sv=()=>{save();};
+  $('#es-pause',box).oninput=e=>{S.pause=+e.target.value;$('#es-pv',box).textContent=S.pause+' s';};
+  $('#es-pause',box).onchange=()=>{sv();rerender();};
+  const rerender=()=>{const o=$('.ec-set');const open=o&&o.open;render();const n=$('.ec-set');if(n&&open)n.open=true;};
+  $('#es-per',box).onchange=e=>{S.perPart=+e.target.value;for(const d of Object.values(ecState().decks)){const t=ecText(d);if(t)d.part=Math.min(d.part||0,ecParts(t).length-1);}sv();rerender();};
+  $('#es-rev',box).onchange=e=>{S.review=+e.target.value;sv();rerender();};
+  $('#es-count',box).onchange=e=>{S.count=e.target.value;sv();};
+  $('#es-mean',box).onchange=e=>{S.meaning=e.target.checked;sv();rerender();};
+  $('#es-twice',box).onchange=e=>{S.twice=e.target.checked;sv();rerender();};
+  $('#es-end',box).onchange=e=>{S.textEnd=e.target.checked;sv();rerender();};
+  if(!canFile)return;
+  $('#es-fr',box).onchange=e=>{S.frVoice=e.target.value;sv();rerender();};
+  $('#es-en',box).onchange=e=>{S.enVoice=e.target.value;sv();rerender();};
+  $('#es-sp',box).onchange=e=>{S.frSpeed=+e.target.value;sv();rerender();};
+  $('#es-try',box).onclick=async()=>{
+    const b=$('#es-try',box);if(b.disabled)return;b.disabled=true;
+    try{
+      for(const id of [S.frVoice,S.enVoice])if(!(await Piper.has(id))){await Piper.download(id,(g,t)=>{b.textContent=`Downloading… ${t?Math.round(100*g/t):0}%`;});}
+      b.textContent='Loading…';
+      const R=Piper.RATE,a=await Piper.synth('Bonjour ! Voici la voix française.',S.frVoice,+S.frSpeed||1),c=await Piper.synth('And this is the English voice.',S.enVoice,1);
+      const all=new Float32Array(a.length+c.length+R*0.4);all.set(a);all.set(c,a.length+R*0.4);
+      const au=new Audio(URL.createObjectURL(wavBlob(all,R)));au.play().catch(()=>toast('Tap again to play.'));b.textContent='Test the voices';
+    }catch(e){toast('Could not load the voice. Check your connection.');b.textContent='Test the voices';console.warn(e);}
+    b.disabled=false;Piper.usage().then(n=>{const u=$('#es-use');if(u)u.textContent=`Voices on this device: ${Math.round(n/1e6)} MB`;});
+  };
+  $('#es-clr',box).onclick=async()=>{const b=$('#es-clr',box);if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';return;}
+    await Piper.removeAll();await AudioDB.clear('clips');await AudioDB.clear('sessions');toast('Deleted ✓ Voices download again when needed.',true);render();};
+  Piper.usage().then(n=>{const u=$('#es-use');if(u)u.textContent=n?`Voices on this device: ${Math.round(n/1e6)} MB`:'No voice downloaded yet';});
+}
+
+const VIEWS={ecoute:viewEcoute,verbes:viewVerbes,exos:viewExos,notebook:viewNotebook,today:viewToday,journee:viewJournee,textes:viewTextes,parler:viewParler,mots:viewMots,grammaire:viewGrammaire,carnet:viewCarnet,progres:viewProgres};
 (function boot(){
   const h=(location.hash||'').replace('#','');
   if(ROUTES.some(r=>r.id===h)) route=h;
@@ -2984,7 +3717,7 @@ const VIEWS={verbes:viewVerbes,exos:viewExos,notebook:viewNotebook,today:viewTod
 
 
 /* ================= AUTO-UPDATE + SYNC BETWEEN DEVICES (GitHub version) ================= */
-const APP_VERSION='20261003131534';
+const APP_VERSION='20261210010625';
 /* --- tombstones so deletions sync too --- */
 function tomb(id){if(!id)return;ST.deleted=ST.deleted||{};ST.deleted[id]=Date.now();const k=Object.keys(ST.deleted);if(k.length>1500){k.sort((a,b)=>ST.deleted[a]-ST.deleted[b]).slice(0,300).forEach(x=>delete ST.deleted[x]);}}
 
@@ -3074,6 +3807,8 @@ function mergeRemote(remote){
   const lm=new Map();[...(other.lists||[]),...(base.lists||[])].forEach(l=>{if(!l||dead[l.id])return;const e=lm.get(l.id);lm.set(l.id,e?{...l,ids:[...new Set([...l.ids,...e.ids])]}:{...l,ids:[...l.ids]});});
   out.lists=[...lm.values()].map(l=>({...l,ids:l.ids.filter(i=>!dead[i])})).sort((a,b)=>(b.created||0)-(a.created||0));
   const uni=(a,b)=>[...new Set([...(a||[]),...(b||[])])].filter(x=>!dead[x]);
+  out.listen=mergeListen(base.listen,other.listen,dead);
+  out.gnotes=byId(base.gnotes,other.gnotes).sort((a,b)=>b.t-a.t).slice(0,200);
   out.myVerbs=uni(base.myVerbs,other.myVerbs);out.nbRefs=uni(base.nbRefs,other.nbRefs);out.verbRecent=uni(base.verbRecent,other.verbRecent).slice(0,12);
   out.srs={...other.srs};for(const [k,c] of Object.entries(base.srs||{})){const o=out.srs[k];if(!o||(c.reps||0)>(o.reps||0)||((c.reps||0)===(o.reps||0)&&(c.due||0)>=(o.due||0)))out.srs[k]=c;}
   for(const k of Object.keys(out.srs))if(dead[k])delete out.srs[k];
@@ -3121,5 +3856,5 @@ function wireSyncSettings(sheet){
 })();
 
 </script>
-</body>
-</html>
+
+</body></html>
