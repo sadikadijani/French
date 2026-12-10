@@ -3528,11 +3528,12 @@ function viewEcoute(v){
     player.innerHTML=`<div class="ec-player stack">
       <div id="ec-player-slot"></div>
       <div class="row ec-marks">${rec.marks.map(m=>`<button class="btn sm" type="button" data-t="${m.t}">${esc(m.m)} <span class="muted">${Math.floor(m.t/60)}:${pad(Math.floor(m.t%60))}</span></button>`).join('')}</div>
-      <div class="row"><button class="btn sm" id="ec-save" type="button">Save to Files / share</button><span class="tiny muted">${ecMin(rec.dur)} · made ${new Date(rec.made).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} ${new Date(rec.made).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}${stale?' · <b>your words or settings changed since: update it</b>':''}</span></div>
+      <div class="row">${TG.on()?`<button class="btn sm" id="ec-tg" type="button">Send to Telegram</button>`:''}<button class="btn sm" id="ec-save" type="button">Save to Files / share</button><span class="tiny muted">${ecMin(rec.dur)} · made ${new Date(rec.made).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} ${new Date(rec.made).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}${stale?' · <b>your words or settings changed since: update it</b>':''}</span></div>
       <div id="ec-after"><button class="btn sm ghost" type="button" id="ec-donebtn">I've listened to it ✓</button></div></div>`;
     ecDock();
     $$('[data-t]',player).forEach(b=>b.onclick=()=>{const au=EC.audio;au.currentTime=+b.dataset.t+0.01;au.play().catch(()=>{});});
     $('#ec-save').onclick=()=>ecShare(rec);
+    const tgb=$('#ec-tg');if(tgb)tgb.onclick=async()=>{tgb.disabled=true;await ecTgSend(rec,$('#ec-prog'));tgb.disabled=false;};
     $('#ec-donebtn').onclick=()=>ecAfter($('#ec-after'),rec);
   };
   const loadRec=async()=>{
@@ -3555,6 +3556,7 @@ function viewEcoute(v){
       const r=await ecMake(p,paint);
       await ecSaveRec({key,deck:p.d.id,part:p.k,n:p.n,title:p.t.title,sig,made:Date.now(),blob:r.blob,marks:r.marks,dur:r.dur,fresh:p.fresh.map(i=>i.id),review:p.review.map(i=>i.id),words:[...p.fresh,...p.review].map(i=>({id:i.id,fr:i.fr,en:i.en}))});
       prog.innerHTML=`<div class="note">Ready ✓ Press play, then you can lock your phone.</div>`;
+      if(TG.on()&&TG.get('auto')==='1'){const r2=await AudioDB.get('sessions',key);if(r2)await ecTgSend(r2,prog);}
       ecUse(await AudioDB.get('sessions',key));paintPlayer();
     }catch(e){
       prog.innerHTML=e&&e.code==='cancelled'?'':`<div class="note warn">${esc(e&&e.code==='download'?'Could not download the voice. Check your internet connection and try again.':'Something went wrong while making the audio'+(e&&(e.detail||e.message)?` (${e.detail||e.message})`:'')+'. You can use “Play now” meanwhile.')}</div>`;
@@ -3612,9 +3614,40 @@ function ecMedia(au,rec){
     for(const [k,f] of Object.entries(h)){try{ms.setActionHandler(k,f);}catch(e){}}};
   au.addEventListener('play',set);
 }
+function ecFileName(rec){const ext=rec.blob.type==='audio/mpeg'?'mp3':'wav';return `Ecoute - ${String(rec.title).replace(/[^\p{L}\p{N} _.-]+/gu,'').trim().slice(0,40)}${rec.n>1?` - partie ${rec.part+1}`:''}.${ext}`;}
+/* ================= TELEGRAM: your own private bot sends you the day's audio (it plays with the phone locked) ================= */
+/* The bot key and chat stay on this device only (localStorage), never synced. */
+const TG={
+  get(k){try{return localStorage.getItem('cahier.tg.'+k)||'';}catch(e){return '';}},
+  set(k,v){try{if(v)localStorage.setItem('cahier.tg.'+k,v);else localStorage.removeItem('cahier.tg.'+k);}catch(e){}},
+  usable(){return !IN_CLAUDE&&/^https?:/.test(location.protocol);},
+  on(){return this.usable()&&!!this.get('token')&&!!this.get('chat');},
+  async call(method,body){
+    let r;try{r=await fetch(`https://api.telegram.org/bot${this.get('token')}/${method}`,{method:'POST',body});}catch(e){throw {code:'tg',detail:'No connection to Telegram. Check your internet.'};}
+    let j=null;try{j=await r.json();}catch(e){}
+    if(!j||!j.ok){const d=(j&&j.description)||('HTTP '+r.status);throw {code:'tg',status:j&&j.error_code,detail:r.status===401||r.status===404?'Telegram did not accept this bot key. Copy it again from @BotFather.':/chat not found|bot was blocked/i.test(d)?'Telegram can’t reach your chat. Open your bot, tap Start or send it a message, then connect again.':d};}
+    return j.result;
+  },
+  async findChat(){const ups=await this.call('getUpdates');for(let i=ups.length-1;i>=0;i--){const m=ups[i].message||ups[i].edited_message||(ups[i].my_chat_member&&{chat:ups[i].my_chat_member.chat});if(m&&m.chat&&m.chat.type==='private')return m.chat;}return null;},
+  async sendRec(rec){
+    const fd=new FormData(),mp3=rec.blob.type==='audio/mpeg';
+    fd.append('chat_id',this.get('chat'));
+    fd.append(mp3?'audio':'document',new File([rec.blob],ecFileName(rec),{type:rec.blob.type}));
+    if(mp3){fd.append('title',rec.title+(rec.n>1?` · partie ${rec.part+1}/${rec.n}`:''));fd.append('performer','Écoute');fd.append('duration',String(Math.round(rec.dur||0)));}
+    let cap=`🎧 ${rec.title}${rec.n>1?` · partie ${rec.part+1}/${rec.n}`:''}`;
+    const ws=rec.words||[];if(ws.length){cap+='\n';for(const w of ws){const line=`\n• ${w.fr} — ${w.en||''}`;if(cap.length+line.length>1000){cap+='\n…';break;}cap+=line;}}
+    fd.append('caption',cap);
+    return this.call(mp3?'sendAudio':'sendDocument',fd);
+  }
+};
+async function ecTgSend(rec,el){
+  if(!TG.on()||!rec)return false;
+  if(el)el.innerHTML=`<div class="small muted">Sending to Telegram…</div>`;
+  try{await TG.sendRec(rec);if(el)el.innerHTML=`<div class="note">Sent to Telegram ✓ Open your bot's chat and press play: it keeps playing with the phone locked.</div>`;else toast('Sent to Telegram ✓',true);return true;}
+  catch(e){const m=esc(e&&e.detail||'Could not send to Telegram.');if(el)el.innerHTML=`<div class="note warn">${m}</div>`;else toast(m);return false;}
+}
 async function ecShare(rec){
-  const ext=rec.blob.type==='audio/mpeg'?'mp3':'wav';
-  const name=`Ecoute - ${String(rec.title).replace(/[^\p{L}\p{N} _.-]+/gu,'').trim().slice(0,40)}${rec.n>1?` - partie ${rec.part+1}`:''}.${ext}`;
+  const name=ecFileName(rec);
   const file=new File([rec.blob],name,{type:rec.blob.type});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
@@ -3736,7 +3769,8 @@ async function ecSettings(box){
     <div><label class="lbl" for="es-sp">French speed</label><select id="es-sp">${[[0.8,'Slow'],[0.9,'A bit slower'],[1,'Normal']].map(([v,l])=>`<option value="${v}" ${+S.frSpeed===v?'selected':''}>${l}</option>`).join('')}</select></div>
    </div>
    <p class="tiny muted">Free voices that run on your phone (Piper). Each one downloads once (about 60 MB, best on Wi-Fi) and then works offline. Nothing is sent anywhere.</p>
-   <div class="row"><span class="small muted" id="es-use">Checking storage…</span><button class="btn sm ghost" type="button" id="es-try">Test the voices</button><button class="btn sm ghost danger" type="button" id="es-clr">Delete downloaded voices and audio</button></div>`
+   <div class="row"><span class="small muted" id="es-use">Checking storage…</span><button class="btn sm ghost" type="button" id="es-try">Test the voices</button><button class="btn sm ghost danger" type="button" id="es-clr">Delete downloaded voices and audio</button></div>
+   ${TG.usable()?`<div class="card flat stack" id="es-tg"></div>`:''}`
    :`<p class="tiny muted">The live player uses your device's French voice (change it in Réglages) and its English voice.</p>`}`;
   const sv=()=>{save();};
   $('#es-pause',box).oninput=e=>{S.pause=+e.target.value;$('#es-pv',box).textContent=S.pause+' s';};
@@ -3764,9 +3798,43 @@ async function ecSettings(box){
     }catch(e){toast('Could not load the voice. Check your connection.');b.textContent='Test the voices';console.warn(e);}
     b.disabled=false;Piper.usage().then(n=>{const u=$('#es-use');if(u)u.textContent=`Voices on this device: ${Math.round(n/1e6)} MB`;});
   };
+  const tgBox=$('#es-tg',box);if(tgBox)ecTgSettings(tgBox);
   $('#es-clr',box).onclick=async()=>{const b=$('#es-clr',box);if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';return;}
     await Piper.removeAll();await AudioDB.clear('clips');await AudioDB.clear('sessions');toast('Deleted ✓ Voices download again when needed.',true);render();};
   Piper.usage().then(n=>{const u=$('#es-use');if(u)u.textContent=n?`Voices on this device: ${Math.round(n/1e6)} MB`:'No voice downloaded yet';});
+}
+
+function ecTgSettings(box){
+  const tok=TG.get('token'),chat=TG.get('chat'),bot=TG.get('bot');
+  const paint=()=>ecTgSettings(box);
+  if(!tok){
+    box.innerHTML=`<b>Send the audio to Telegram</b>
+     <p class="small muted" style="margin:0">Telegram's player keeps playing with the phone locked and remembers where you stopped. You make your own private bot once (about 2 minutes):</p>
+     <ol class="small" style="margin:0;padding-left:20px"><li>In Telegram, open <b>@BotFather</b> and send <b>/newbot</b>.</li><li>Give it any name, then a username ending in “bot” (e.g. <i>sa_ecoute_bot</i>).</li><li>BotFather replies with a key like <i>123456:ABC-…</i>. Copy it and paste it here.</li></ol>
+     <div><label class="lbl" for="tg-tok">Bot key</label><input type="password" id="tg-tok" autocomplete="off" placeholder="123456789:AA…" data-noaccent="1"></div>
+     <div class="row"><button class="btn primary sm" type="button" id="tg-go">Connect</button><a class="btn sm ghost" href="https://t.me/BotFather" target="_blank" rel="noopener">Open @BotFather</a></div>
+     <p class="tiny muted" style="margin:0">The key stays on this device only. Paste it once on each device you use.</p><div id="tg-msg"></div>`;
+    $('#tg-go',box).onclick=async()=>{const v=$('#tg-tok',box).value.trim().replace(/^bot/i,'');if(!/^\d+:[\w-]{20,}$/.test(v)){$('#tg-msg',box).innerHTML='<div class="note warn">That doesn’t look like a bot key. It looks like 123456789:AAH… (numbers, a colon, then letters).</div>';return;}
+      TG.set('token',v);try{const me=await TG.call('getMe');TG.set('bot',me.username||'');paint();}catch(e){TG.set('token','');$('#tg-msg',box).innerHTML=`<div class="note warn">${esc(e.detail||'Could not connect.')}</div>`;}};
+    return;
+  }
+  if(!chat){
+    box.innerHTML=`<b>Almost done</b>
+     <p class="small" style="margin:0">Open your bot${bot?` <a href="https://t.me/${encodeURIComponent(bot)}" target="_blank" rel="noopener">@${esc(bot)}</a>`:''} in Telegram, tap <b>Start</b> (or send it any message, like “salut”), then come back and tap <b>Finish</b>.</p>
+     <div class="row"><button class="btn primary sm" type="button" id="tg-fin">Finish</button><button class="btn sm ghost" type="button" id="tg-reset">Use another bot</button></div><div id="tg-msg"></div>`;
+    $('#tg-fin',box).onclick=async()=>{try{const c=await TG.findChat();if(!c){$('#tg-msg',box).innerHTML='<div class="note warn">No message found yet. Open the bot, tap Start or send it a message, then tap Finish again.</div>';return;}
+      TG.set('chat',String(c.id));TG.set('who',c.first_name||'');await TG.call('sendMessage',new URLSearchParams({chat_id:String(c.id),text:'Bonjour ! Your daily Écoute audio will arrive here. 🎧'}));paint();}
+      catch(e){$('#tg-msg',box).innerHTML=`<div class="note warn">${esc(e.detail||'Could not connect.')}</div>`;}};
+    $('#tg-reset',box).onclick=()=>{['token','bot','chat','who'].forEach(k=>TG.set(k,''));paint();};
+    return;
+  }
+  box.innerHTML=`<b>Telegram connected ✓</b>
+   <p class="small muted" style="margin:0">Audio goes to your chat with ${bot?'@'+esc(bot):'your bot'}. After making it, tap <b>Send to Telegram</b> under the player.</p>
+   <label class="row small" style="gap:8px"><input type="checkbox" id="tg-auto" ${TG.get('auto')==='1'?'checked':''}> Send it automatically every time I make the audio</label>
+   <div class="row"><button class="btn sm ghost" type="button" id="tg-test">Send a test message</button><button class="btn sm ghost danger" type="button" id="tg-off">Disconnect</button></div><div id="tg-msg"></div>`;
+  $('#tg-auto',box).onchange=e=>TG.set('auto',e.target.checked?'1':'');
+  $('#tg-test',box).onclick=async()=>{try{await TG.call('sendMessage',new URLSearchParams({chat_id:chat,text:'Test ✓ Écoute can reach you here.'}));$('#tg-msg',box).innerHTML='<div class="note">Sent ✓ Check Telegram.</div>';}catch(e){$('#tg-msg',box).innerHTML=`<div class="note warn">${esc(e.detail||'Could not send.')}</div>`;}};
+  $('#tg-off',box).onclick=()=>{const b=$('#tg-off',box);if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to disconnect';return;}['token','bot','chat','who','auto'].forEach(k=>TG.set(k,''));paint();};
 }
 
 const VIEWS={ecoute:viewEcoute,verbes:viewVerbes,exos:viewExos,notebook:viewNotebook,today:viewToday,journee:viewJournee,textes:viewTextes,parler:viewParler,mots:viewMots,grammaire:viewGrammaire,carnet:viewCarnet,progres:viewProgres};
@@ -3783,7 +3851,7 @@ const VIEWS={ecoute:viewEcoute,verbes:viewVerbes,exos:viewExos,notebook:viewNote
 
 
 /* ================= AUTO-UPDATE + SYNC BETWEEN DEVICES (GitHub version) ================= */
-const APP_VERSION='20261210234737';
+const APP_VERSION='20261210235207';
 /* --- tombstones so deletions sync too --- */
 function tomb(id){if(!id)return;ST.deleted=ST.deleted||{};ST.deleted[id]=Date.now();const k=Object.keys(ST.deleted);if(k.length>1500){k.sort((a,b)=>ST.deleted[a]-ST.deleted[b]).slice(0,300).forEach(x=>delete ST.deleted[x]);}}
 
