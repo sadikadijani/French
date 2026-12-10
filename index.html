@@ -28,6 +28,27 @@
 @media (min-width:900px){#ec-mini{left:auto;right:18px;bottom:18px;width:420px}}
 @media (max-width:899px){.tabbar{grid-template-columns:repeat(7,1fr)!important}.tabbar button{font-size:.62rem;min-width:0}.tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 </style>
+<style>
+.ec-player #ec-audio{width:100%;display:block}
+.ec-pp{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--blue);color:var(--on-blue);display:grid;place-items:center;cursor:pointer}.ec-pp svg{width:20px;height:20px;fill:currentColor}
+.ec-mini-t{border:0;background:none;text-align:left;display:flex;flex-direction:column;gap:6px;padding:4px 6px;color:var(--ink);cursor:pointer;font-size:.88rem}.ec-mini-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ec-marks{gap:6px}
+.ec-script summary,.ec-set summary{cursor:pointer}
+.ec-script ol{margin:10px 0 0;padding-left:22px;max-height:340px;overflow:auto}
+.ec-script li{margin:2px 0}.ec-script li.en{color:var(--ink-2);font-style:italic}
+.ec-script li.ec-m{list-style:none;margin:12px 0 4px -22px;font-weight:700;color:var(--blue)}
+.ec-now{font-family:var(--f-read);font-size:1.18rem;line-height:1.4}.ec-now.en{font-style:italic;color:var(--ink-2)}
+.ec-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:.88rem;cursor:pointer;text-align:left}
+.ec-chip span{color:var(--ink-3)}.ec-chip[aria-pressed="true"]{background:var(--red-soft);border-color:var(--red)}
+.ec-src{font-family:var(--f-read);color:var(--ink-2);margin:0;line-height:1.55}
+.ec-ex{font-family:var(--f-read)}
+.ec input[type=range]{width:100%;accent-color:var(--blue)}
+.ec input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);flex:none;margin:2px 0 0}
+.ec label.row{flex-wrap:nowrap;align-items:flex-start}
+#ec-mini{position:fixed;left:10px;right:10px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:29;display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 8px;box-shadow:0 6px 24px rgba(20,24,60,.18)}
+@media (min-width:900px){#ec-mini{left:auto;right:18px;bottom:18px;width:420px}}
+@media (max-width:899px){.tabbar{grid-template-columns:repeat(7,1fr)!important}.tabbar button{font-size:.62rem;min-width:0}.tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+</style>
 <title>Cahier de Français</title>
 <meta name="claude:search" content="A French practice notebook app: read texts with tap-to-translate, tell your day, review vocabulary with spaced repetition, climb a grammar tense ladder, practise speaking, and listen daily to a text followed by its vocabulary and a spoken recall quiz. Looks like a French school exercise book with blue lines.">
 <meta name="description" content="Daily French practice: texts, Ma journée, vocabulary, grammar, speaking.">
@@ -3267,7 +3288,7 @@ const EC={busy:false,cancel:false,url:null,rec:null,liveOn:false};
 function ecState(){
   const L=ST.listen&&typeof ST.listen==='object'?ST.listen:(ST.listen={});
   if(!L.set||typeof L.set!=='object')L.set={};
-  for(const [k,v] of Object.entries({pause:5,twice:true,meaning:true,textEnd:false,frVoice:'fr_FR-siwis-medium',enVoice:'en_US-lessac-medium',frSpeed:0.9,perPart:6,review:8,count:'normal'}))if(L.set[k]===undefined)L.set[k]=v;
+  for(const [k,v] of Object.entries({pause:5,twice:true,meaning:true,textEnd:false,frVoice:'fr_FR-siwis-medium',enVoice:'en_US-lessac-medium',frSpeed:0.9,perPart:6,perList:10,review:8,count:'normal'}))if(L.set[k]===undefined)L.set[k]=v;
   if(!L.decks||typeof L.decks!=='object'||Array.isArray(L.decks))L.decks={};
   return L;
 }
@@ -3279,7 +3300,41 @@ function mergeListen(a,b,dead){
   out.log={...(b.log||{}),...(a.log||{})};
   return out;
 }
-const ecText=d=>d?allTexts().find(t=>t.id===d.textId):null;
+/* a deck's source: a text, or a word list (then each word counts as one "sentence" slot, in list order) */
+function ecText(d){
+  if(!d)return null;
+  if(d.kind==='list'){d.items=d.items||[];d.items.forEach((it,i)=>it.s=i+1);return {id:d.id,title:d.title,list:true,level:ST.level,sentences:d.items.map(it=>({fr:it.fr,en:it.en}))};}
+  return allTexts().find(t=>t.id===d.textId)||null;
+}
+/* word lists you can listen to: your notebook, its lists, and the words you're learning in Mots */
+function ecListSources(){
+  const out=[{key:'nb',title:'Mes mots',sub:'all your notebook words',words:notebookWords()}];
+  for(const l of lists()){const ids=new Set(l.ids||[]);out.push({key:l.id,title:l.name,sub:'notebook list',words:allWords().filter(w=>ids.has(w.id))});}
+  out.push({key:'learn',title:'Words I’m learning',sub:'words you have started in Mots',words:allWords().filter(w=>{const c=ST.srs[w.id];return c&&!(c.reps>=2&&c.iv>=7);})});
+  return out;
+}
+function ecListDeck(src){
+  const L=ecState(),id='W'+src.key;let d=L.decks[id];
+  if(!d)d=L.decks[id]={id,kind:'list',src:src.key,title:src.title,items:[],part:0,created:Date.now(),updatedAt:Date.now()};
+  d.title=src.title;const skip=new Set(d.skip||[]);
+  const have=new Set();d.items.forEach(x=>{if(x.ref)have.add(x.ref);have.add(normAns(x.fr));});
+  let n=0;
+  for(const w of src.words){if(!w||!w.fr||skip.has(w.id)||have.has(w.id)||have.has(normAns(w.fr)))continue;have.add(w.id);
+    d.items.push({id:'l'+uid(),ref:w.id,fr:w.fr,en:w.en||'',ex:typeof w.ex==='string'?w.ex:'',exEn:'',kind:/\s/.test(String(w.fr).replace(/^(le|la|les|un|une|l'|se|s')\s*/i,''))?'expression':'word',box:0});n++;}
+  if(n)delete d.finished;
+  ecTouch(d);return [d,n];
+}
+async function ecFillList(d){
+  const miss=d.items.filter(it=>!it.en||!it.ex).slice(0,40);if(!miss.length)return 0;
+  const r=await AI.json(`For each French word or expression below, give a short English meaning and a NEW short everyday French example sentence (max 12 words) with its English translation. Keep the French exactly as given.
+${miss.map((it,i)=>`${i+1}. ${it.fr}${it.en?` (meaning: ${it.en})`:''}`).join('\n')}
+Reply with only JSON: {"items":[{"n":1,"en":"","ex":"","exEn":""}]}`,{cache:false});
+  let n=0;
+  for(const x of (r&&r.items)||[]){const it=miss[(+x.n||0)-1];if(!it)continue;
+    if(!it.en&&x.en){it.en=String(x.en).trim();n++;}
+    if(!it.ex&&x.ex){it.ex=String(x.ex).trim();it.exEn=String(x.exEn||'').trim();n++;}}
+  ecTouch(d);return n;
+}
 function ecDeck(textId,create){
   const L=ecState(),id='L'+textId;let d=L.decks[id];
   if(!d&&create){const t=allTexts().find(x=>x.id===textId);d=L.decks[id]={id,textId,title:t?t.title:'Texte',items:[],part:0,created:Date.now(),updatedAt:Date.now()};}
@@ -3288,7 +3343,7 @@ function ecDeck(textId,create){
 function ecTouch(d){if(d)d.updatedAt=Date.now();save();}
 /* the text cut into parts of a few sentences: one part a day */
 function ecParts(t){
-  const N=t.sentences.length,n=+ecState().set.perPart||0;
+  const N=t.sentences.length,n=+(t.list?ecState().set.perList:ecState().set.perPart)||0;
   if(!n||N<=n)return [t.sentences.map((_,i)=>i)];
   const out=[];for(let i=0;i<N;i+=n)out.push(Array.from({length:Math.min(n,N-i)},(_,j)=>i+j));
   if(out.length>1&&out[out.length-1].length<3){const l=out.pop();out[out.length-1].push(...l);}
@@ -3302,7 +3357,7 @@ function ecPlan(d){
   const today=dayKey(),rev=[];
   for(const dd of Object.values(L.decks))for(const it of dd.items||[]){if(fresh.includes(it)||!it.en)continue;if((it.box||0)>0&&(it.dueDay||'')<=today)rev.push(it);}
   rev.sort((a,b)=>(a.dueDay||'').localeCompare(b.dueDay||'')||(a.box||0)-(b.box||0));
-  return {d,t,k,n:parts.length,sents:idx.map(i=>t.sentences[i].fr),fresh,review:rev.slice(0,+S.review||0)};
+  return {d,t,k,n:parts.length,sents:t.list?[]:idx.map(i=>t.sentences[i].fr),fresh,review:rev.slice(0,+S.review||0)};
 }
 function ecSig(p){const S=ecState().set;return JSON.stringify([p.t.title,p.k,p.sents,p.fresh.map(i=>[i.fr,i.en,i.ex]),p.review.map(i=>[i.fr,i.en]),S.pause,S.twice,S.meaning,S.textEnd,S.frVoice,S.enVoice,S.frSpeed]);}
 /* the session as a list of lines to speak, pauses and chapter marks */
@@ -3311,17 +3366,17 @@ function ecScript(p){
   const say=(l,text,pause)=>{const parts=l==='fr'?splitSentences(text):[String(text||'').trim()].filter(Boolean);parts.forEach((x,i)=>seg.push({l,x:x.replace(/[«»"“”]/g,'').trim(),p:i<parts.length-1?0.35:pause}));};
   const mark=m=>seg.push({m});
   say('fr',`Écoute du jour. ${p.t.title}.${p.n>1?` Partie ${p.k+1} sur ${p.n}.`:''}`,1);
-  mark('Texte');p.sents.forEach((s,i)=>say('fr',s,i===p.sents.length-1?1.8:0.7));
+  if(p.sents.length){mark('Texte');p.sents.forEach((s,i)=>say('fr',s,i===p.sents.length-1?1.8:0.7));}
   if(p.fresh.length){
     mark('Vocabulaire');say('fr','Le vocabulaire.',1);
-    p.fresh.forEach(it=>{say('fr',it.fr,0.8);if(S.meaning&&it.en)say('en',it.en,0.8);if(it.ex)say('fr',it.ex,1.6);else if(seg.length)seg[seg.length-1].p=1.4;});
+    p.fresh.forEach(it=>{say('fr',it.fr,0.8);if((S.meaning||p.t.list)&&it.en)say('en',it.en,0.8);if(it.ex)say('fr',it.ex,1.6);else if(seg.length)seg[seg.length-1].p=1.4;});
   }
   const quiz=shuffle([...p.fresh,...p.review]).filter(it=>it.en&&it.fr);
   if(quiz.length){
     mark('Rappel');say('fr',"À vous ! Écoutez l'anglais, et dites-le en français.",1.5);
     quiz.forEach(it=>{say('en',it.en,+S.pause||5);say('fr',it.fr,S.twice?0.9:1.6);if(S.twice)say('fr',it.fr,1.6);});
   }
-  if(S.textEnd){mark('Texte, encore');say('fr','Encore une fois, le texte.',1);p.sents.forEach(s=>say('fr',s,0.7));}
+  if(S.textEnd&&p.sents.length){mark('Texte, encore');say('fr','Encore une fois, le texte.',1);p.sents.forEach(s=>say('fr',s,0.7));}
   say('fr',"C'est fini pour aujourd'hui. Bravo !",0.6);
   return seg;
 }
@@ -3435,14 +3490,14 @@ function viewEcoute(v){
   const heardToday=(L.log&&L.log[dayKey()]||[]).length;
   v.innerHTML=`<div class="stack-lg ec">
    <div class="row between" style="align-items:flex-end"><div class="stack" style="gap:6px"><div class="eyebrow">Listen · remember · recall</div><h1>Écoute</h1>
-    <p class="muted">Every day: listen to a part of your text, then its words and expressions with examples, then a quiz. You hear the English, try to say the French, then hear the answer.</p></div>
-    <div class="row"><button class="btn" id="ec-pick" type="button">Choose a text</button><button class="btn" id="ec-add" type="button">+ Add a new text</button></div></div>
+    <p class="muted">Every day: listen to a part of a text, or a few words from one of your word lists. You hear each word in French and English, then a quiz: the English, a pause to remember, then the French.</p></div>
+    <div class="row"><button class="btn" id="ec-pick" type="button">Choose a text or word list</button><button class="btn" id="ec-add" type="button">+ Add a new text</button></div></div>
    ${p?`<section class="card stack ec-today">
      <div class="row between"><div class="stack" style="gap:2px"><div class="eyebrow">${heardToday?'Done today ✓ · listen again or go on':'Today’s listening'}</div><h2>${esc(p.t.title)}</h2>
-      <div class="small muted">${p.n>1?`Part ${p.k+1} of ${p.n} · `:''}${p.sents.length} sentence${p.sents.length>1?'s':''} · ${p.fresh.length} new word${p.fresh.length===1?'':'s'}${p.review.length?` · ${p.review.length} to review`:''} · about ${ecMin(ecEstimate(seg))}</div></div>
+      <div class="small muted">${p.n>1?`Part ${p.k+1} of ${p.n} · `:''}${p.t.list?'word list':`${p.sents.length} sentence${p.sents.length>1?'s':''}`} · ${p.fresh.length} ${p.t.list?'':'new '}word${p.fresh.length===1?'':'s'}${p.review.length?` · ${p.review.length} to review`:''} · about ${ecMin(ecEstimate(seg))}</div></div>
       <button class="btn sm" type="button" data-go="ecoute" data-arg='${esc(JSON.stringify({deck:p.d.id}))}'>Edit words</button></div>
-     ${p.d.finished&&p.k===p.n-1?`<div class="note">You've reached the end of this text. Keep listening to the last part, choose another text, or <button class="btn sm" type="button" id="ec-restart">start it again</button></div>`:''}
-     ${!p.d.items.length?`<div class="note warn">No words yet for this text. <button class="btn sm" type="button" data-go="ecoute" data-arg='${esc(JSON.stringify({deck:p.d.id}))}'>Find the words</button></div>`:''}
+     ${p.d.finished&&p.k===p.n-1?`<div class="note">You've reached the end of this ${p.t.list?'list':'text'}. Keep listening to the last part, choose another one, or <button class="btn sm" type="button" id="ec-restart">start it again</button></div>`:''}
+     ${!p.d.items.length?`<div class="note warn">No words yet${p.t.list?' in this list':' for this text'}. <button class="btn sm" type="button" data-go="ecoute" data-arg='${esc(JSON.stringify({deck:p.d.id}))}'>Find the words</button></div>`:''}
      <div id="ec-player"></div>
      <div class="row" id="ec-actions">
       ${canFile?`<button class="btn primary" id="ec-make" type="button">Make today's audio</button>`:''}
@@ -3451,9 +3506,9 @@ function viewEcoute(v){
      <div id="ec-prog"></div>
      ${canFile?'':`<p class="tiny muted">Here the device voice reads the session live, so keep the screen on. In the GitHub version of the app, it makes an audio file that keeps playing with the phone locked.</p>`}
      <details class="ec-script"><summary class="small">What you'll hear</summary><ol class="small">${seg.filter(s=>s.x||s.m).map(s=>s.m?`<li class="ec-m">${esc(s.m)}</li>`:`<li class="${s.l}">${esc(s.x)}${s.p>=2?` <span class="muted">· ${s.p}s pause</span>`:''}</li>`).join('')}</ol></details>
-    </section>`:`<div class="empty stack" style="align-items:center"><b>Choose a text to start</b><span class="small">Your teacher's texts, stories you generated or the built-in texts all work.</span><button class="btn primary" type="button" id="ec-pick2">Choose a text</button></div>`}
-   ${decks.length?`<section class="stack"><h3>Your listening texts</h3><div class="list">${decks.map(d=>{const t=ecText(d),n=ecParts(t).length,k=Math.min(d.part||0,n-1);
-     return `<div class="li"><div class="grow"><b>${esc(t.title)}</b>${d===cur?' <span class="pill ok">Today</span>':''}<div class="tiny muted">${d.items.length} words · ${n>1?`part ${k+1}/${n}`:'whole text'}${d.finished?' · finished ✓':''}</div>
+    </section>`:`<div class="empty stack" style="align-items:center"><b>Choose a text or word list to start</b><span class="small">Your teacher's texts, stories, built-in texts, your Mes mots notebook and its lists all work.</span><button class="btn primary" type="button" id="ec-pick2">Choose</button></div>`}
+   ${decks.length?`<section class="stack"><h3>Your texts and word lists</h3><div class="list">${decks.map(d=>{const t=ecText(d),n=ecParts(t).length,k=Math.min(d.part||0,n-1);
+     return `<div class="li"><div class="grow"><b>${esc(t.title)}</b>${d===cur?' <span class="pill ok">Today</span>':''}<div class="tiny muted">${t.list?'Word list · ':''}${d.items.length} words · ${n>1?`part ${k+1}/${n}`:t.list?'all at once':'whole text'}${d.finished?' · finished ✓':''}</div>
       <div class="progress" style="margin-top:6px;max-width:220px"><i style="width:${Math.round(100*(d.finished?n:k)/n)}%"></i></div></div>
       ${d!==cur?`<button class="btn sm" type="button" data-ec-cur="${esc(d.id)}">Listen to this</button>`:''}<button class="btn sm ghost" type="button" data-go="ecoute" data-arg='${esc(JSON.stringify({deck:d.id}))}'>Words</button></div>`;}).join('')}</div></section>`:''}
    <details class="card ec-set"><summary><b>Audio settings</b> <span class="small muted">pause, voices, parts</span></summary><div class="stack" id="ec-set" style="margin-top:12px"></div></details>
@@ -3580,12 +3635,17 @@ function ecPicker(){
   const L=ecState(),ts=allTexts();
   const mine=ts.filter(t=>t.source==='prof'||t.source==='ai'),built=ts.filter(t=>!mine.includes(t));
   const row=t=>{const d=L.decks['L'+t.id];return `<button type="button" class="li" data-pick="${esc(t.id)}" style="width:100%;border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;cursor:pointer"><span class="grow"><b>${esc(t.title)}</b><br><span class="small muted">${esc(t.level||'')} · ${t.sentences.length} sentences${t.source==='prof'?' · teacher':t.source==='ai'?' · story':''}${d?` · ${d.items.length} words ready`:''}</span></span></button>`;};
-  openModal(`<div class="stack"><div class="row between"><h2>Choose a text</h2><button class="btn ghost sm" data-close type="button">Close</button></div>
+  const srcs=ecListSources();
+  const lrow=x=>{const d=L.decks['W'+x.key];return `<button type="button" class="li" data-plist="${esc(x.key)}" ${x.words.length?'':'disabled'} style="width:100%;border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;cursor:pointer"><span class="grow"><b>${esc(x.title)}</b><br><span class="small muted">${x.words.length} word${x.words.length===1?'':'s'}${x.sub?` · ${esc(x.sub)}`:''}${d?' · already in Écoute':''}</span></span></button>`;};
+  openModal(`<div class="stack"><div class="row between"><h2>Choose what to listen to</h2><button class="btn ghost sm" data-close type="button">Close</button></div>
+    <h3>Word lists</h3><p class="small muted" style="margin:0">Each day, a few words: French, then English, then the quiz. Choosing a list again adds any new words you've saved since.</p><div class="list">${srcs.map(lrow).join('')}</div>
+    <h3>Texts</h3>
     <button class="btn" type="button" id="pk-new">+ Add a new text (paste or photo)</button>
     ${mine.length?`<h3>My texts</h3><div class="list">${mine.map(row).join('')}</div>`:''}
     <h3>Built-in texts</h3><div class="list">${built.map(row).join('')}</div></div>`,(sheet,close)=>{
     $('#pk-new',sheet).onclick=()=>{close();openAddText();};
     $$('[data-pick]',sheet).forEach(b=>b.onclick=()=>{const d=ecDeck(b.dataset.pick,true);L.cur=d.id;ecTouch(d);close();go('ecoute',d.items.length?{}:{deck:d.id,auto:1});});
+    $$('[data-plist]',sheet).forEach(b=>b.onclick=()=>{const x=srcs.find(y=>y.key===b.dataset.plist);if(!x||!x.words.length)return;const [d,n]=ecListDeck(x);L.cur=d.id;ecTouch(d);close();toast(n?`${n} word${n>1?'s':''} added ✓`:'No new words: the list is up to date.',!!n);go('ecoute');});
   });
 }
 function viewEcDeck(v){
@@ -3596,33 +3656,37 @@ function viewEcDeck(v){
   const boxLab=b=>!b?'new':b>=4?'known':'learning';
   v.innerHTML=`<div class="stack-lg ec">
    <div class="stack" style="gap:6px"><button class="btn ghost sm" type="button" data-go="ecoute" style="align-self:flex-start">← Écoute</button><div class="eyebrow">Words for listening</div><h1>${esc(t.title)}</h1>
-    <p class="muted">These words and expressions are read after the text, then used in the quiz. Change anything: it's saved${GistSync.on()||IN_CLAUDE?' and synced to your other devices':''}.</p></div>
+    <p class="muted">${t.list?'Each day you hear a few of these words in French and English, then the quiz.':'These words and expressions are read after the text, then used in the quiz.'} Change anything: it's saved${GistSync.on()||IN_CLAUDE?' and synced to your other devices':''}.</p></div>
    <div class="row">
-    <button class="btn primary" type="button" id="ed-ai" data-needs-ai ${AI.on()?'':'disabled'}>${d.items.length?'Find more words with AI':'Find the words with AI'}</button>
+    ${t.list?`${d.items.some(it=>!it.en||!it.ex)?`<button class="btn primary" type="button" id="ed-fill" data-needs-ai ${AI.on()?'':'disabled'}>Add missing meanings and examples with AI</button>`:''}${ecListSources().some(x=>x.key===d.src)?`<button class="btn" type="button" id="ed-sync">Add new words from ${esc(d.title)}</button>`:''}`
+    :`<button class="btn primary" type="button" id="ed-ai" data-needs-ai ${AI.on()?'':'disabled'}>${d.items.length?'Find more words with AI':'Find the words with AI'}</button>`}
     <button class="btn" type="button" id="ed-add">+ Add a word or expression</button>
     ${(t.glossary||[]).length?`<button class="btn" type="button" id="ed-gl">Use the text's word list</button>`:''}
-    ${d.items.length?`<button class="btn" type="button" id="ed-nb">Add all to Mes mots</button>`:''}
+    ${d.items.length&&!t.list?`<button class="btn" type="button" id="ed-nb">Add all to Mes mots</button>`:''}
    </div>
    <div data-ai-gate>${aiGate()}</div><div id="ed-out"></div>
-   ${parts.map((idx,i)=>`<section class="stack" style="gap:8px"><div class="row between"><h3>${parts.length>1?`Part ${i+1}`:'Whole text'}${i===k?' <span class="pill ok">Today</span>':''}</h3>${i!==k?`<button class="btn sm ghost" type="button" data-setpart="${i}">Listen to this part today</button>`:''}</div>
-     <p class="small ec-src">${idx.map(j=>esc(t.sentences[j].fr)).join(' ')}</p>
+   ${parts.map((idx,i)=>`<section class="stack" style="gap:8px"><div class="row between"><h3>${parts.length>1?`Part ${i+1}`:t.list?'All words':'Whole text'}${i===k?' <span class="pill ok">Today</span>':''}</h3>${i!==k?`<button class="btn sm ghost" type="button" data-setpart="${i}">Listen to this part today</button>`:''}</div>
+     ${t.list?'':`<p class="small ec-src">${idx.map(j=>esc(t.sentences[j].fr)).join(' ')}</p>`}
      ${byPart[i].length?`<div class="list">${byPart[i].map(it=>`<div class="li ec-it"><div class="grow"><div><b>${esc(it.fr)}</b> <span class="muted">— ${esc(it.en||'(no meaning yet)')}</span></div>${it.ex?`<div class="small ec-ex">${esc(it.ex)}${it.exEn?` <span class="muted">· ${esc(it.exEn)}</span>`:''}</div>`:''}<div class="tiny muted">${it.kind==='expression'?'expression · ':''}${boxLab(it.box)}${it.dueDay&&it.box?` · next ${it.dueDay<=dayKey()?'today':new Date(it.dueDay+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`:''}</div></div>
        ${spk(it.fr)}<button class="btn sm ghost" type="button" data-edit="${esc(it.id)}">Edit</button></div>`).join('')}</div>`:`<div class="small muted">No words in this part yet.</div>`}
     </section>`).join('')}
-   <div class="row"><button class="btn sm ghost danger" type="button" id="ed-del">Remove this text from Écoute</button></div>
+   <div class="row"><button class="btn sm ghost danger" type="button" id="ed-del">Remove this ${t.list?'list':'text'} from Écoute</button></div>
   </div>`;
   const out=$('#ed-out');
   const runAI=async()=>{const b=$('#ed-ai');b.disabled=true;out.innerHTML=thinking('Picking the words and expressions…');
     try{const n=await ecExtract(d,d.items.length>0);toast(n?`${n} words added ✓`:'No new words found.',!!n);render();}
     catch(e){out.innerHTML=`<div class="note warn">${esc(aiMsg(e))}</div>`;b.disabled=!AI.on();}};
-  $('#ed-ai').onclick=runAI;
-  if(params.auto&&!d.items.length){params.auto=0;if(AI.on())runAI();else if((t.glossary||[]).length){ecFromGlossary(d);render();}}
+  const eai=$('#ed-ai');if(eai)eai.onclick=runAI;
+  const fil=$('#ed-fill');if(fil)fil.onclick=async()=>{fil.disabled=true;out.innerHTML=thinking('Finding meanings and examples…');
+    try{const n=await ecFillList(d);toast(n?'Meanings and examples added ✓':'Nothing to add.',!!n);render();}catch(e){out.innerHTML=`<div class="note warn">${esc(aiMsg(e))}</div>`;fil.disabled=!AI.on();}};
+  const syn=$('#ed-sync');if(syn)syn.onclick=()=>{const x=ecListSources().find(y=>y.key===d.src);if(!x)return;const [,n]=ecListDeck(x);toast(n?`${n} new word${n>1?'s':''} added ✓`:'No new words: the list is up to date.',!!n);render();};
+  if(!t.list&&params.auto&&!d.items.length){params.auto=0;if(AI.on())runAI();else if((t.glossary||[]).length){ecFromGlossary(d);render();}}
   $('#ed-add').onclick=()=>ecEdit(d,null);
   const gl=$('#ed-gl');if(gl)gl.onclick=()=>{const n=ecFromGlossary(d);toast(n?`${n} words added ✓`:'Already added.',!!n);render();};
   const nb=$('#ed-nb');if(nb)nb.onclick=()=>{let n=0;for(const it of d.items){if(!findWord(it.fr)){ST.customVocab.push({id:'c'+uid(),fr:it.fr,en:it.en,ex:it.ex||'',level:t.level||ST.level,theme:t.title,src:t.title,custom:1,added:Date.now()});n++;}}save();paintChrome();toast(n?`${n} words added to Mes mots ✓`:'They are already in Mes mots.',!!n);};
   $$('[data-setpart]').forEach(b=>b.onclick=()=>{d.part=+b.dataset.setpart;delete d.finished;L.cur=d.id;ecTouch(d);render();toast('Today’s part changed ✓',true);});
   $$('[data-edit]').forEach(b=>b.onclick=()=>ecEdit(d,d.items.find(x=>x.id===b.dataset.edit)));
-  $('#ed-del').onclick=()=>{const b=$('#ed-del');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to remove (the text itself stays)';return;}
+  $('#ed-del').onclick=()=>{const b=$('#ed-del');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=t.list?'Tap again to remove (your words stay in Mes mots and Mots)':'Tap again to remove (the text itself stays)';return;}
     tomb(d.id);delete L.decks[d.id];if(L.cur===d.id)delete L.cur;save();go('ecoute');};
 }
 function ecEdit(d,it){
@@ -3634,7 +3698,7 @@ function ecEdit(d,it){
     <div><label class="lbl" for="ee-en">English meaning</label><input type="text" id="ee-en" value="${esc(cur.en)}" placeholder="e.g. to look forward to" data-noaccent="1"></div>
     <div><label class="lbl" for="ee-ex">Example in French (optional)</label><input type="text" id="ee-ex" value="${esc(cur.ex||'')}"></div>
     <div><label class="lbl" for="ee-exen">Example in English (optional, not read aloud)</label><input type="text" id="ee-exen" value="${esc(cur.exEn||'')}" data-noaccent="1"></div>
-    ${parts.length>1?`<div><label class="lbl" for="ee-part">Part</label><select id="ee-part">${parts.map((idx,i)=>`<option value="${idx[0]+1}" ${ecPartOf(cur,parts)===i?'selected':''}>Part ${i+1}</option>`).join('')}</select></div>`:''}
+    ${parts.length>1&&!t.list?`<div><label class="lbl" for="ee-part">Part</label><select id="ee-part">${parts.map((idx,i)=>`<option value="${idx[0]+1}" ${ecPartOf(cur,parts)===i?'selected':''}>Part ${i+1}</option>`).join('')}</select></div>`:''}
     <div id="ee-msg"></div>
     <div class="row between"><button class="btn primary" type="button" id="ee-ok">Save</button>${isNew?'':`<button class="btn ghost danger" type="button" id="ee-del">Delete</button>`}</div></div>`,(sheet,close)=>{
     const ai=$('#ee-ai',sheet);
@@ -3649,7 +3713,7 @@ function ecEdit(d,it){
       const ps=$('#ee-part',sheet);if(ps)o.s=+ps.value;else if(!o.s)o.s=cur.s;
       if(isNew)d.items.push(o);d.items.sort((a,b)=>(a.s||0)-(b.s||0));ecTouch(d);close();render();toast('Saved ✓',true);
     };
-    const del=$('#ee-del',sheet);if(del)del.onclick=()=>{tomb(it.id);d.items=d.items.filter(x=>x!==it);ecTouch(d);close();render();};
+    const del=$('#ee-del',sheet);if(del)del.onclick=()=>{if(it.ref){d.skip=d.skip||[];if(!d.skip.includes(it.ref))d.skip.push(it.ref);}tomb(it.id);d.items=d.items.filter(x=>x!==it);ecTouch(d);close();render();};
     setTimeout(()=>$('#ee-fr',sheet).focus(),50);
   });
 }
@@ -3658,7 +3722,8 @@ async function ecSettings(box){
   const vopts=lang=>Object.entries(Piper.VOICES).filter(([,v])=>v.lang===lang).map(([id,v])=>`<option value="${id}" ${S[lang==='fr'?'frVoice':'enVoice']===id?'selected':''}>${esc(v.label)}</option>`).join('');
   box.innerHTML=`<div class="grid2">
     <div><label class="lbl" for="es-pause">Time to remember: <b id="es-pv">${S.pause} s</b></label><input type="range" id="es-pause" min="2" max="12" step="1" value="${S.pause}"></div>
-    <div><label class="lbl" for="es-per">Sentences per day</label><select id="es-per">${[[3,'3'],[4,'4'],[6,'6'],[8,'8'],[12,'12'],[0,'Whole text']].map(([v,l])=>`<option value="${v}" ${+S.perPart===v?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div><label class="lbl" for="es-pl">Words per day (word lists)</label><select id="es-pl">${[[5,'5'],[8,'8'],[10,'10'],[15,'15'],[20,'20'],[0,'All at once']].map(([v,l])=>`<option value="${v}" ${+S.perList===v?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div><label class="lbl" for="es-per">Sentences per day (texts)</label><select id="es-per">${[[3,'3'],[4,'4'],[6,'6'],[8,'8'],[12,'12'],[0,'Whole text']].map(([v,l])=>`<option value="${v}" ${+S.perPart===v?'selected':''}>${l}</option>`).join('')}</select></div>
     <div><label class="lbl" for="es-rev">Older words to review each day</label><select id="es-rev">${[0,5,8,12,20].map(v=>`<option ${+S.review===v?'selected':''}>${v}</option>`).join('')}</select></div>
     <div><label class="lbl" for="es-count">How many words the AI picks</label><select id="es-count">${[['few','Fewer'],['normal','Normal'],['many','More']].map(([v,l])=>`<option value="${v}" ${S.count===v?'selected':''}>${l}</option>`).join('')}</select></div>
    </div>
@@ -3677,6 +3742,7 @@ async function ecSettings(box){
   $('#es-pause',box).oninput=e=>{S.pause=+e.target.value;$('#es-pv',box).textContent=S.pause+' s';};
   $('#es-pause',box).onchange=()=>{sv();rerender();};
   const rerender=()=>{const o=$('.ec-set');const open=o&&o.open;render();const n=$('.ec-set');if(n&&open)n.open=true;};
+  $('#es-pl',box).onchange=e=>{S.perList=+e.target.value;for(const d of Object.values(ecState().decks)){const t=ecText(d);if(t)d.part=Math.min(d.part||0,ecParts(t).length-1);}sv();rerender();};
   $('#es-per',box).onchange=e=>{S.perPart=+e.target.value;for(const d of Object.values(ecState().decks)){const t=ecText(d);if(t)d.part=Math.min(d.part||0,ecParts(t).length-1);}sv();rerender();};
   $('#es-rev',box).onchange=e=>{S.review=+e.target.value;sv();rerender();};
   $('#es-count',box).onchange=e=>{S.count=e.target.value;sv();};
@@ -3717,7 +3783,7 @@ const VIEWS={ecoute:viewEcoute,verbes:viewVerbes,exos:viewExos,notebook:viewNote
 
 
 /* ================= AUTO-UPDATE + SYNC BETWEEN DEVICES (GitHub version) ================= */
-const APP_VERSION='20261210010625';
+const APP_VERSION='20261210234737';
 /* --- tombstones so deletions sync too --- */
 function tomb(id){if(!id)return;ST.deleted=ST.deleted||{};ST.deleted[id]=Date.now();const k=Object.keys(ST.deleted);if(k.length>1500){k.sort((a,b)=>ST.deleted[a]-ST.deleted[b]).slice(0,300).forEach(x=>delete ST.deleted[x]);}}
 
